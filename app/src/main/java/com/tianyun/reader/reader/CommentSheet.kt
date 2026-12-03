@@ -3,7 +3,6 @@ package com.tianyun.reader.reader
 import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -31,7 +30,9 @@ class CommentSheet(
 
         val listBox = view.findViewById<LinearLayout>(R.id.commentList)
         val input = view.findViewById<EditText>(R.id.commentInput)
-        val send = view.findViewById<Button>(R.id.commentSend)
+        val send = view.findViewById<TextView>(R.id.commentSend)
+        // 强制深色文字，避免系统深色主题把输入文字变白导致看不清
+        input.setTextColor(0xFF2B2620.toInt())
 
         fun refresh() {
             listBox.removeAllViews()
