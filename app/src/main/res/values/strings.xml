@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">天云书房</string>
+    <string name="subtitle_stage0">本地优先 · 无广告 · 无账号 · 阶段 0</string>
+    <string name="hint_stage0">阶段 0 验证：App 可安装、可打开、可见仿真书架。\n阶段 1 将开放 TXT / EPUB 导入、书架、阅读与仿真翻页。</string>
+</resources>

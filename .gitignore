@@ -1,0 +1,17 @@
+# 忽略编译产物与本地配置
+*.iml
+.gradle/
+local.properties
+.idea/
+.DS_Store
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.keystore
+*.jks
+
+# 本地备份与备忘（不入库）
+对话备份/
+项目备忘.md
