@@ -43,9 +43,9 @@ object BookParser {
                 }
             }
         } catch (e: Exception) {
-            return Result(listOf("漫画解压失败：${e.message}"), isComic = true)
+            return Result(listOf("漫画解压失败：${e.message}"), isComic = true, imageFiles = emptyList())
         }
-        return Result(emptyList(), isComic = true, images = images, title = file.nameWithoutExtension)
+        return Result(emptyList(), isComic = true, imageFiles = images, title = file.nameWithoutExtension)
     }
 
     private fun parseEpub(file: File): Result {

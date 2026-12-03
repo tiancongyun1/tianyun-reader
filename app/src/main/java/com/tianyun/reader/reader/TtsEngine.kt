@@ -63,7 +63,7 @@ class TtsEngine(
     /** 可用音色（优先中文，其次所有非联网音色） */
     fun voices(): List<Voice> {
         val all = tts?.voices?.toList() ?: return emptyList()
-        val zh = all.filter { it.language.language.lowercase().startsWith("zh") }
+        val zh = all.filter { it.locale.language.lowercase().startsWith("zh") }
         return if (zh.isNotEmpty()) zh else all.filter { !it.isNetworkConnectionRequired }
     }
 

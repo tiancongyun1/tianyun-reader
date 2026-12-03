@@ -86,11 +86,11 @@ class ReaderActivity : AppCompatActivity() {
             try { Typeface.createFromAsset(assets, "fonts/lxgw.ttf") } catch (e: Exception) { null }
         } else null
         adapter.applyStyle(
-            textSize = settings.textSize.toFloat(),
-            lineSpacing = settings.lineSpacing,
-            textColor = ReadSettings.THEME_TEXT[settings.themeIndex],
-            bubbleBg = ReadSettings.THEME_BG[settings.themeIndex],
-            typeface = customTypeface
+            size = settings.textSize.toFloat(),
+            spacing = settings.lineSpacing,
+            color = ReadSettings.THEME_TEXT[settings.themeIndex],
+            bubbleBackground = ReadSettings.THEME_BG[settings.themeIndex],
+            tf = customTypeface
         )
     }
 
