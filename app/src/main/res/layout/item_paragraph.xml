@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="18dp">
+
+    <TextView
+        android:id="@+id/paragraphText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#2B2620"
+        android:textSize="18sp"
+        android:lineSpacingExtra="6dp" />
+
+    <TextView
+        android:id="@+id/commentBubble"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_comment_bubble"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="3dp"
+        android:paddingBottom="3dp"
+        android:textColor="#8C6A3F"
+        android:textSize="12sp" />
+
+</LinearLayout>

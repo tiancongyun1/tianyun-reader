@@ -1,8 +1,11 @@
 package com.tianyun.reader
 
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -11,34 +14,45 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.tianyun.reader.data.BookRepository
+import com.tianyun.reader.reader.ReaderActivity
+import java.io.File
 
-/**
- * 阶段 0 首页：仿真书本风格书架（静态示例书脊）。
- * 这里只验证「能安装、能打开、能看到仿真书架首页」。
- * 阶段 1 会把这里的示例数据替换成真实书库 + TXT/EPUB 导入。
- */
+/** 阶段 1 书架：真实 TXT 导入 + 阅读入口；没有书时保留示例书脊 */
 class MainActivity : AppCompatActivity() {
 
-    data class DemoBook(val title: String, val color: Int)
+    private lateinit var repo: BookRepository
+    private lateinit var shelf: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val shelf = findViewById<LinearLayout>(R.id.shelfRow)
-        val demos = listOf(
-            DemoBook("三体", Color.parseColor("#3E6B5B")),
-            DemoBook("百年孤独", Color.parseColor("#8C4A3F")),
-            DemoBook("小王子", Color.parseColor("#3E5C8C")),
-            DemoBook("围城", Color.parseColor("#7A6A3A")),
-            DemoBook("论语", Color.parseColor("#5A4A6E")),
-            DemoBook("边城", Color.parseColor("#466B70"))
-        )
-        demos.forEach { book -> shelf.addView(buildSpine(book)) }
+        repo = BookRepository(this)
+        shelf = findViewById(R.id.shelfRow)
+        findViewById<TextView>(R.id.importButton).setOnClickListener { pickFile() }
+        renderShelf()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::shelf.isInitialized) renderShelf()
+    }
+
+    private fun renderShelf() {
+        shelf.removeAllViews()
+        val books = repo.listBooks()
+        if (books.isEmpty()) {
+            DEMOS.forEach { (name, color) -> shelf.addView(buildSpine(name, color, null)) }
+        } else {
+            books.forEach { file ->
+                shelf.addView(buildSpine(file.nameWithoutExtension, colorFor(file.name), file))
+            }
+        }
     }
 
     /** 造一个立体书脊：彩色书壳 + 阴影 + 书名 */
-    private fun buildSpine(book: DemoBook): View {
+    private fun buildSpine(title: String, color: Int, file: File?): View {
         val ctx = this
         val width = dp(64)
         val height = dp(196)
@@ -55,12 +69,12 @@ class MainActivity : AppCompatActivity() {
         val cover = ImageView(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(width - dp(10), height - dp(44))
             setImageDrawable(resources.getDrawable(R.drawable.bg_book_cover, theme))
-            setColorFilter(book.color)
+            setColorFilter(color)
             scaleType = ImageView.ScaleType.FIT_XY
         }
 
         val label = TextView(ctx).apply {
-            text = book.title
+            text = title
             textSize = 13f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
@@ -71,11 +85,63 @@ class MainActivity : AppCompatActivity() {
         wrapper.addView(cover)
         wrapper.addView(label)
         wrapper.setOnClickListener {
-            Toast.makeText(ctx, "《${book.title}》将在阶段 1 开放阅读", Toast.LENGTH_SHORT).show()
+            if (file != null) {
+                val intent = Intent(ctx, ReaderActivity::class.java).apply {
+                    putExtra(ReaderActivity.EXTRA_PATH, file.absolutePath)
+                }
+                startActivity(intent)
+            } else {
+                Toast.makeText(ctx, "点右上角「＋导入」放书进来就能读啦", Toast.LENGTH_SHORT).show()
+            }
         }
         return wrapper
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun pickFile() {
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = "*/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_IMPORT)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_IMPORT || resultCode != RESULT_OK) return
+        val uri: Uri = data?.data ?: return
+        val name = displayName(uri) ?: "imported.txt"
+        val saved = repo.import(this, uri, name)
+        Toast.makeText(
+            this,
+            if (saved != null) "已导入《${saved.nameWithoutExtension}》" else "导入失败，请换一本书试试",
+            Toast.LENGTH_SHORT
+        ).show()
+        renderShelf()
+    }
+
+    private fun displayName(uri: Uri): String? {
+        val cursor = contentResolver.query(uri, null, null, null, null) ?: return null
+        cursor.use {
+            val index = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0 && it.moveToFirst()) return it.getString(index)
+        }
+        return null
+    }
+
+    private fun colorFor(name: String): Int = COLORS[Math.abs(name.hashCode()) % COLORS.size]
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val REQUEST_IMPORT = 1001
+        private val COLORS = listOf(
+            "#3E6B5B", "#8C4A3F", "#3E5C8C", "#7A6A3A", "#5A4A6E", "#466B70"
+        ).map { Color.parseColor(it) }
+        private val DEMOS = listOf(
+            "三体" to COLORS[0], "百年孤独" to COLORS[1], "小王子" to COLORS[2],
+            "围城" to COLORS[3], "论语" to COLORS[4], "边城" to COLORS[5]
+        )
+    }
 }
