@@ -41,6 +41,6 @@ class BookRepository(context: Context) {
     }
 
     companion object {
-        private val SUPPORTED = setOf("txt", "epub")
+        val SUPPORTED = setOf("txt", "epub", "cbz", "zip")
     }
 }

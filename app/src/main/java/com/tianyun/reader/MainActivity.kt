@@ -15,6 +15,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.tianyun.reader.data.BookRepository
+import com.tianyun.reader.reader.ComicActivity
 import com.tianyun.reader.reader.ReaderActivity
 import java.io.File
 
@@ -86,7 +87,9 @@ class MainActivity : AppCompatActivity() {
         wrapper.addView(label)
         wrapper.setOnClickListener {
             if (file != null) {
-                val intent = Intent(ctx, ReaderActivity::class.java).apply {
+                val isComic = file.extension.lowercase() in setOf("cbz", "zip")
+                val target = if (isComic) ComicActivity::class.java else ReaderActivity::class.java
+                val intent = Intent(ctx, target).apply {
                     putExtra(ReaderActivity.EXTRA_PATH, file.absolutePath)
                 }
                 startActivity(intent)
