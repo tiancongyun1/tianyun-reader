@@ -143,7 +143,7 @@ class AiSheet(
             resultText.text = "查询中…"
             LlmAssistant.explainAsync(context, word) { result ->
                 handler.post {
-                    val tag = if (result.fromAi) "【AI 生成，仅供参考】" else "【本地词库】"
+                    val tag = if (result.error) "【失败】" else if (result.fromAi) "【AI 生成，仅供参考】" else "【本地词库】"
                     resultText.text = "$tag\n${result.text}"
                 }
             }

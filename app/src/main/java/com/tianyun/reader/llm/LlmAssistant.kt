@@ -16,7 +16,8 @@ object LlmAssistant {
     data class Explanation(
         val word: String,
         val text: String,
-        val fromAi: Boolean
+        val fromAi: Boolean,
+        val error: Boolean = false
     )
 
     data class SummaryResult(
@@ -38,7 +39,7 @@ object LlmAssistant {
         explainLocal(word)?.let { callback(it); return }
         executor.execute {
             if (!LlmEngine.ready && !LlmEngine.initialize(context)) {
-                callback(Explanation(word, "本地词库未收录，且端侧模型未就绪：${LlmEngine.lastError}。可到设置页下载模型后再试。", true))
+                callback(Explanation(word, "本地词库未收录，且端侧模型未就绪：${LlmEngine.lastError}。请点上方「下载模型」后再试。", true, error = true))
                 return@execute
             }
             val prompt = "请解释中文词语「$word」的意思，60字以内，只给释义，不要客套话，不要举例。如果不确定，直接说「不确定」。"
@@ -47,7 +48,8 @@ object LlmAssistant {
                 Explanation(
                     word,
                     if (answer.isNullOrEmpty()) "解释失败：${LlmEngine.lastError}" else answer,
-                    true
+                    true,
+                    error = answer.isNullOrEmpty()
                 )
             )
         }
