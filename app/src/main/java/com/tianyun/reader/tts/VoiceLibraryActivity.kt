@@ -183,17 +183,16 @@ class VoiceLibraryActivity : AppCompatActivity() {
     }
 
     private fun showAddRole(speakers: List<String>) {
-        val input = TextView(this).apply {
-            text = "角色 ${VoicePackStore.roleSids(this).size + 1}"
+        val input = android.widget.EditText(this).apply {
+            setText("角色 ${VoicePackStore.roleSids(this@VoiceLibraryActivity).size + 1}")
             textSize = 16f
             setPadding(dp(20), dp(12), dp(20), dp(12))
-            setBackgroundResource(android.R.drawable.editbox_background)
         }
         AlertDialog.Builder(this)
             .setTitle("新角色名字")
             .setView(input)
             .setPositiveButton("创建") { _, _ ->
-                val name = input.text.toString().trim().ifEmpty { "角色${VoicePackStore.roleSids(this).size + 1}" }
+                val name = input.text.toString().trim().ifEmpty { "角色${VoicePackStore.roleSids(this@VoiceLibraryActivity).size + 1}" }
                 showSpeakerPicker(name, -1, speakers, custom = true)
             }
             .setNegativeButton("取消", null).show()
