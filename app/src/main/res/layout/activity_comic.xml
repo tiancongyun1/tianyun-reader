@@ -4,18 +4,19 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:fitsSystemWindows="true"
-    android:background="#1A1A1A">
+    android:background="#111111">
 
     <LinearLayout
+        android:id="@+id/comicHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingStart="12dp"
-        android:paddingEnd="16dp"
+        android:paddingEnd="10dp"
         android:paddingTop="10dp"
         android:paddingBottom="12dp"
-        android:background="#2E4A36">
+        android:background="#F22E4A36">
 
         <TextView
             android:id="@+id/comicBack"
@@ -23,26 +24,61 @@
             android:layout_height="wrap_content"
             android:text="‹ 书架"
             android:textColor="#FFFFFF"
-            android:textSize="17sp"
+            android:textSize="16sp"
             android:padding="6dp" />
 
-        <TextView
-            android:id="@+id/comicTitle"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:singleLine="true"
-            android:ellipsize="end" />
+            android:orientation="vertical"
+            android:layout_marginStart="4dp">
+
+            <TextView
+                android:id="@+id/comicTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:singleLine="true"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/comicCount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#C8D8CC"
+                android:textSize="11sp"
+                android:layout_marginTop="1dp" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/comicCount"
+            android:id="@+id/comicMode"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="#D8E0D8"
-            android:textSize="12sp" />
+            android:text="模式"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:background="@drawable/bg_tool_button"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:layout_marginEnd="6dp" />
+
+        <TextView
+            android:id="@+id/comicFilter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="滤镜"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:background="@drawable/bg_tool_button"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp" />
 
     </LinearLayout>
 
@@ -66,5 +102,17 @@
             android:textSize="15sp" />
 
     </FrameLayout>
+
+    <TextView
+        android:id="@+id/comicTip"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#CC1C1C1C"
+        android:gravity="center"
+        android:paddingTop="5dp"
+        android:paddingBottom="6dp"
+        android:text="单击左 / 中 / 右：上一页 · 菜单 · 下一页"
+        android:textColor="#9E9A92"
+        android:textSize="11sp" />
 
 </LinearLayout>

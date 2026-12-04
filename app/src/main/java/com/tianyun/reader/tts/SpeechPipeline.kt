@@ -22,8 +22,10 @@ class SpeechPipeline {
     private val cache = LinkedHashMap<String, GeneratedAudio>()
     private val lock = Any()
 
+    // 缓存键用 model 而不是 key：同一模型派生出的音色（如超文/超文·低沉）合成结果相同，
+    // 音调差异在播放阶段处理，这样可以共用缓存、少合成一次
     private fun key(voice: Voice, text: String, speed: Float) =
-        "${voice.key}|${"%.2f".format(speed)}|$text"
+        "${voice.model}|${"%.2f".format(speed)}|$text"
 
     fun cached(voice: Voice, text: String, speed: Float): GeneratedAudio? =
         synchronized(lock) { cache[key(voice, text, speed)] }

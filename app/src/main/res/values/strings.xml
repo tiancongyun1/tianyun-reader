@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">天云书房</string>
-    <string name="subtitle_stage0">本地优先 · 无广告 · 无账号 · 阶段 3</string>
-    <string name="hint_stage0">点右上角「＋导入」添加 TXT / EPUB，或漫画压缩包（CBZ / ZIP）。\n阅读时单击正文唤出工具栏：目录 / 进度 / 听书 / 设置。\n长按段落写段评，长按书脊删书，进度自动记忆。</string>
+    <string name="subtitle_stage0">本地优先 · 无广告 · 无账号 · 阶段 4</string>
+    <string name="hint_stage0">书架空空的，点右上角「＋ 导入」放几本书进来。\n支持小说 TXT / EPUB，漫画 CBZ / ZIP / PDF。\n长按书可多选批量删除，进度自动记忆。</string>
 </resources>

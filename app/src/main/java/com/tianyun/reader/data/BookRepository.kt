@@ -13,6 +13,12 @@ class BookRepository(context: Context) {
         (booksDir.listFiles { f -> f.isFile && f.extension.lowercase() in SUPPORTED }
             ?: emptyArray()).sortedBy { it.name }
 
+    /** 书库占用字节数（存储上限检查用） */
+    fun totalBytes(): Long =
+        (booksDir.listFiles() ?: emptyArray()).filter { it.isFile }.sumOf { it.length() }
+
+    fun isComic(file: File): Boolean = file.extension.lowercase() in COMIC_EXT
+
     /** 删除一本书（含残留文件），失败返回 false */
     fun delete(file: File): Boolean = try {
         if (file.parentFile?.canonicalPath == booksDir.canonicalPath) file.delete() else false
@@ -60,6 +66,11 @@ class BookRepository(context: Context) {
     }
 
     companion object {
-        val SUPPORTED = setOf("txt", "epub", "cbz", "zip")
+        /** txt/epub 是小说；cbz/zip/pdf 归漫画阅读器 */
+        val SUPPORTED = setOf("txt", "epub", "cbz", "zip", "pdf")
+        val COMIC_EXT = setOf("cbz", "zip", "pdf")
+
+        /** 用户约定的书库上限 20GB */
+        const val MAX_STORAGE = 20L * 1024 * 1024 * 1024
     }
 }

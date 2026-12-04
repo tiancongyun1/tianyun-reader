@@ -41,13 +41,48 @@ class ReadSettings(context: Context) {
         get() = prefs.getBoolean(KEY_TTS_DIALOGUE, true)
         set(value) = prefs.edit().putBoolean(KEY_TTS_DIALOGUE, value).apply()
 
+    /** 书架视图：0=书脊 1=网格 */
+    var shelfViewMode: Int
+        get() = prefs.getInt(KEY_SHELF_VIEW, 0)
+        set(value) = prefs.edit().putInt(KEY_SHELF_VIEW, value.coerceIn(0, 1)).apply()
+
+    /** 书架排序：0=最近阅读 1=书名 2=导入时间 */
+    var shelfSort: Int
+        get() = prefs.getInt(KEY_SHELF_SORT, 0)
+        set(value) = prefs.edit().putInt(KEY_SHELF_SORT, value.coerceIn(0, 2)).apply()
+
+    /** 漫画阅读模式（每本书记忆）：ltr/rtl/vertical/webtoon/double */
+    fun comicMode(bookId: String): String =
+        prefs.getString("comic_mode_$bookId", "ltr") ?: "ltr"
+
+    fun setComicMode(bookId: String, mode: String) =
+        prefs.edit().putString("comic_mode_$bookId", mode).apply()
+
+    /** 漫画滤镜（每本书记忆）：0=原图 1=灰度 2=反色 */
+    fun comicFilter(bookId: String): Int =
+        prefs.getInt("comic_filter_$bookId", 0)
+
+    fun setComicFilter(bookId: String, filter: Int) =
+        prefs.edit().putInt("comic_filter_$bookId", filter.coerceIn(0, 2)).apply()
+
+    /** 总段数/总页数：用于书架显示阅读百分比（老数据没有就显示 0，不猜） */
+    fun saveProgressTotal(bookId: String, total: Int) =
+        prefs.edit().putInt("$KEY_PROGRESS_TOTAL$bookId", total).apply()
+
+    fun progressTotal(bookId: String): Int = prefs.getInt("$KEY_PROGRESS_TOTAL$bookId", 0)
+
     fun saveProgress(bookId: String, paragraph: Int) =
         prefs.edit().putInt("$KEY_PROGRESS$bookId", paragraph).apply()
 
     fun progress(bookId: String): Int = prefs.getInt("$KEY_PROGRESS$bookId", 0)
 
     /** 删书时一并清掉进度，否则同名新书会"继承"旧进度 */
-    fun clearProgress(bookId: String) = prefs.edit().remove("$KEY_PROGRESS$bookId").apply()
+    fun clearProgress(bookId: String) = prefs.edit()
+        .remove("$KEY_PROGRESS$bookId")
+        .remove("$KEY_PROGRESS_TOTAL$bookId")
+        .remove("comic_mode_$bookId")
+        .remove("comic_filter_$bookId")
+        .apply()
 
     companion object {
         private const val KEY_TEXT_SIZE = "text_size"
@@ -57,7 +92,10 @@ class ReadSettings(context: Context) {
         private const val KEY_TTS_SPEED = "tts_speed"
         private const val KEY_TTS_VOICE = "tts_voice"
         private const val KEY_TTS_DIALOGUE = "tts_dialogue"
+        private const val KEY_SHELF_VIEW = "shelf_view"
+        private const val KEY_SHELF_SORT = "shelf_sort"
         private const val KEY_PROGRESS = "progress_"
+        private const val KEY_PROGRESS_TOTAL = "progress_total_"
 
         val THEME_BG = intArrayOf(0xFFF5EFE0.toInt(), 0xFFE3EDE0.toInt(), 0xFFF0E2C8.toInt(), 0xFF22201E.toInt())
         val THEME_TEXT = intArrayOf(0xFF2B2620.toInt(), 0xFF25301F.toInt(), 0xFF3A2C1A.toInt(), 0xFFD8D0C4.toInt())

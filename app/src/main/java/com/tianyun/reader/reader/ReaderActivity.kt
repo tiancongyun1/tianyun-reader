@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.tianyun.reader.R
 import com.tianyun.reader.data.BookParser
+import com.tianyun.reader.data.BookMetaStore
 import com.tianyun.reader.data.Chapter
 import com.tianyun.reader.data.Chapters
 import com.tianyun.reader.data.CommentStore
@@ -40,6 +41,7 @@ class ReaderActivity : AppCompatActivity() {
 
     private lateinit var store: CommentStore
     private lateinit var settings: ReadSettings
+    private lateinit var meta: BookMetaStore
     private var adapter: ParagraphAdapter? = null
 
     private lateinit var recyclerView: RecyclerView
@@ -81,6 +83,8 @@ class ReaderActivity : AppCompatActivity() {
         bookPath = book.absolutePath
         store = CommentStore(this)
         settings = ReadSettings(this)
+        meta = BookMetaStore(this)
+        meta.touchRead(bookId)
 
         recyclerView = findViewById(R.id.paragraphList)
         loading = findViewById(R.id.readingLoading)
@@ -315,6 +319,8 @@ class ReaderActivity : AppCompatActivity() {
         if (!progressRestored || paragraphs.isEmpty()) return
         val position = currentPosition()
         if (position in paragraphs.indices) settings.saveProgress(bookId, position)
+        // 总段数一起存：书架网格卡片用它算百分比
+        settings.saveProgressTotal(bookId, paragraphs.size)
     }
 
     override fun onDestroy() {

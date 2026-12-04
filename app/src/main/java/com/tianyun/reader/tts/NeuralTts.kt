@@ -11,12 +11,21 @@ import java.io.File
 /**
  * 内置的离线音色。
  *
- * 都不是系统 TTS，而是随 App 打包的神经网络模型（Piper / VITS，22.05kHz），
- * 所以听起来是"人声"而不是机械拼接音，且完全不联网。
+ * 底层是 VITS 模型（Piper 格式的 VITS，22.05kHz）——sherpa-onnx 官方文档里
+ * 这类模型就叫 "VITS Piper"，加载走 OfflineTtsVitsModelConfig。
+ * 完全离线、不联网、不依赖系统语音引擎。
+ *
+ * 目前是两套真实模型（男声/女声）。更多音色不做"调音调假装出来的假音色"，
+ * 阶段 5 用按需下载的真实语音包实现（见 docs/DESIGN.md M5）。
  */
-enum class Voice(val key: String, val label: String, val hint: String) {
-    XIAOYA("xiaoya", "小雅 · 女声", "自然柔和，适合叙述正文"),
-    CHAOWEN("chaowen", "超文 · 男声", "低沉稳重，适合人物对白")
+enum class Voice(
+    val key: String,
+    val model: String,
+    val label: String,
+    val hint: String
+) {
+    CHAOWEN("chaowen", "chaowen", "超文 · 男声", "沉稳，适合正文"),
+    XIAOYA("xiaoya", "xiaoya", "小雅 · 女声", "柔和，适合正文")
 }
 
 /**
@@ -36,7 +45,7 @@ object NeuralTts {
 
     fun rootDir(context: Context): File = File(context.filesDir, "tts")
 
-    fun voiceDir(context: Context, voice: Voice): File = File(rootDir(context), voice.key)
+    fun voiceDir(context: Context, voice: Voice): File = File(rootDir(context), voice.model)
 
     /** 首次启动把模型从 assets 释放到私有目录；已释放过则直接返回 */
     fun install(context: Context): Boolean {
@@ -61,12 +70,14 @@ object NeuralTts {
     }
 
     private fun modelsPresent(context: Context): Boolean =
-        Voice.values().all { File(voiceDir(context, it), "model.onnx").length() > 512 * 1024 }
+        Voice.values().map { it.model }.distinct().all {
+            File(rootDir(context), it).let { dir -> File(dir, "model.onnx").length() > 512 * 1024 }
+        }
 
     /** 懒加载并复用引擎；加载失败返回 null（错误原因在 lastError） */
     @Synchronized
     fun engine(context: Context, voice: Voice): OfflineTts? {
-        engines[voice.key]?.let { return it }
+        engines[voice.model]?.let { return it }
         val dir = voiceDir(context, voice)
         val model = File(dir, "model.onnx")
         if (!model.exists()) {
@@ -103,7 +114,7 @@ object NeuralTts {
                 silenceScale = 0.2f
             )
             OfflineTts(null, config).also {
-                engines[voice.key] = it
+                engines[voice.model] = it
                 lastError = ""
             }
         } catch (e: Throwable) {
