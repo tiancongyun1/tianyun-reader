@@ -347,34 +347,33 @@ class MainActivity : AppCompatActivity() {
         }
 
         io.execute {
+            // 第 1 页一到就先铺上去，不能等第 2 页——那样等于把首屏又拖慢一个来回
             val outcome = aggregator.search(q, comic, 1)
-            // 第一页拿到不少结果时顺手取第二页，用户往下滑就是新书，不用再点一次
-            val page2 = if (outcome.books.size >= 20) {
-                runCatching { aggregator.search(q, comic, 2) }.getOrNull()
-            } else null
             runOnUiThread {
                 if (token != storeToken || isFinishing || isDestroyed || !inStore) return@runOnUiThread
                 storeLoading.visibility = View.GONE
                 storeOutcome = outcome
-
-                val merged = if (page2 != null && page2.books.isNotEmpty()) {
-                    (outcome.books + page2.books).distinctBy { it.key }
-                } else outcome.books
-
-                if (outcome.books.isNotEmpty()) {
-                    storeCache.save(q, comic, 1, outcome.books)
-                    if (page2 != null && page2.books.isNotEmpty()) {
-                        storeCache.save(q, comic, 2, page2.books)
-                    }
-                }
-                showStoreBooks(merged, outcome)
-
-                if (outcome.hasError && merged.isNotEmpty()) {
+                if (outcome.books.isNotEmpty()) storeCache.save(q, comic, 1, outcome.books)
+                showStoreBooks(outcome.books, outcome)
+                if (outcome.hasError && outcome.books.isNotEmpty()) {
                     val failed = outcome.results.count { it.error != null }
                     storeStatus.text = "$failed 个书源失败，其余结果已显示（点这里看详情）"
                     storeStatus.visibility = View.VISIBLE
                     storeStatus.setOnClickListener { showOutcomeDialog() }
+                } else {
+                    storeStatus.visibility = View.GONE
                 }
+            }
+
+            // 第 1 页满页时，再在后台取第 2 页追加，用户往下滑就有新书
+            if (outcome.books.size < 20) return@execute
+            val page2 = runCatching { aggregator.search(q, comic, 2) }.getOrNull() ?: return@execute
+            if (page2.books.isEmpty()) return@execute
+            storeCache.save(q, comic, 2, page2.books)
+            runOnUiThread {
+                if (token != storeToken || isFinishing || isDestroyed || !inStore) return@runOnUiThread
+                val merged = (storeBooks + page2.books).distinctBy { it.key }
+                if (merged.size > storeBooks.size) showStoreBooks(merged, storeOutcome)
             }
         }
     }
