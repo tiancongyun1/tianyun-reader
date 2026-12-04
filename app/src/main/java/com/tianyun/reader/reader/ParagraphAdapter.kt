@@ -13,7 +13,8 @@ import com.tianyun.reader.R
 class ParagraphAdapter(
     private val paragraphs: List<String>,
     private var counts: Map<Int, Int>,
-    private val onBubbleClick: (Int) -> Unit
+    private val onBubbleClick: (Int) -> Unit,
+    private val onTextClick: () -> Unit = {}
 ) : RecyclerView.Adapter<ParagraphAdapter.ViewHolder>() {
 
     private var textSize = 16f
@@ -70,6 +71,8 @@ class ParagraphAdapter(
         // 用代码画圆角气泡：直接 setBackgroundColor 会把圆角和描边一起抹掉，变成方块
         holder.bubble.background = roundedBubble(holder, bubbleBg)
         holder.bubble.setOnClickListener { onBubbleClick(position) }
+        // 单击正文 = 唤出/收起顶栏与底部工具栏（微信读书、番茄小说都是这个交互）
+        holder.text.setOnClickListener { onTextClick() }
         holder.text.setOnLongClickListener {
             onBubbleClick(position)
             true

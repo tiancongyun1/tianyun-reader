@@ -2,6 +2,10 @@ package com.tianyun.reader.reader
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
@@ -10,103 +14,159 @@ import android.widget.TextView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.tianyun.reader.R
 import com.tianyun.reader.data.ReadSettings
+import com.tianyun.reader.tts.TtsController
+import com.tianyun.reader.tts.Voice
 
-/** 听书面板：播放控制、语速、音色选择 */
+/**
+ * 听书面板。
+ *
+ * 参考 sakura-read（樱读）的听书面板 + Legado 的朗读设置：
+ * - 音色是内置神经语音（不是系统 TTS），男女双音色可切换
+ * - 分角色朗读：旁白用主音色，对白自动换另一个
+ * - 定时停止
+ * - **收起面板不会停止朗读**，播放交给前台服务，通知栏可控制
+ */
 class ListenSheet(
     context: Context,
-    private val engine: TtsEngine,
+    private val bookPath: String,
+    private val bookTitle: String,
     private val paragraphs: List<String>,
-    private val settings: ReadSettings,
-    private val fromIndex: Int
-) : BottomSheetDialog(context) {
+    private val fromIndex: Int,
+    private val settings: ReadSettings
+) : BottomSheetDialog(context), TtsController.Listener {
 
-    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+    private var root: View? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val view = LayoutInflater.from(context).inflate(R.layout.sheet_listen, null)
         setContentView(view)
+        root = view
 
-        val status = view.findViewById<TextView>(R.id.listenStatus)
         val play = view.findViewById<TextView>(R.id.ttsPlay)
         val speedBar = view.findViewById<SeekBar>(R.id.speedBar)
         val speedValue = view.findViewById<TextView>(R.id.speedValue)
-        val voiceRow = view.findViewById<LinearLayout>(R.id.voiceRow)
 
-        var started = engine.isPlaying()
+        // 把上次保存的设置灌进控制器
+        TtsController.setSpeed(settings.ttsSpeed)
+        TtsController.setDialogueMode(settings.ttsDialogue)
+        Voice.values().firstOrNull { it.key == settings.ttsVoiceKey }?.let { TtsController.setVoice(it) }
 
-        engine.setOnState { msg ->
-            status.post {
-                status.text = msg
-                // 状态栏和按钮文案保持一致：读完/暂停后不要还显示"暂停"
-                play.text = when {
-                    engine.isPlaying() -> "暂停"
-                    started -> "继续"
-                    else -> "开始播放"
-                }
-            }
-        }
-        // 面板打开时先显示真实诊断（引擎初始化是异步的，这里拿到的是当前最新状态）
-        status.text = engine.diagnose()
-
-        // 语速：progress 5 = 1.0x，范围 0.5x ~ 2.0x
         speedBar.progress = ((settings.ttsSpeed - 0.5f) / 0.1f).toInt().coerceIn(0, 15)
-        fun updateSpeedLabel() {
-            val s = 0.5f + speedBar.progress * 0.1f
-            speedValue.text = String.format("%.1fx", s)
-            settings.ttsSpeed = s
-            engine.setSpeed(s)
-        }
-        updateSpeedLabel()
+        speedValue.text = String.format("%.1fx", settings.ttsSpeed)
         speedBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) = updateSpeedLabel()
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val v = 0.5f + progress * 0.1f
+                speedValue.text = String.format("%.1fx", v)
+                settings.ttsSpeed = v
+                TtsController.setSpeed(v)
+            }
+
+            override fun onStartTrackingTouch(bar: SeekBar?) {}
+            override fun onStopTrackingTouch(bar: SeekBar?) {}
         })
 
-        // 音色列表
-        val voices = engine.voices()
-        if (voices.isEmpty()) {
-            voiceRow.addView(TextView(context).apply {
-                text = "使用系统默认音色（若无声请点下方设置）"
-                textSize = 13f
-                setTextColor(Color.parseColor("#8A7C68"))
-            })
-        } else {
-            voices.forEach { voice ->
-                voiceRow.addView(TextView(context).apply {
-                    text = voice.name
-                    textSize = 14f
-                    setTextColor(Color.parseColor("#332C22"))
-                    setBackgroundResource(R.drawable.bg_input)
-                    setPadding(16, 20, 16, 20)
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { setMargins(0, 0, 0, 8) }
-                    setOnClickListener {
-                        engine.selectVoice(voice)
-                        status.text = "已切换音色：${voice.name}"
-                    }
-                })
-            }
-        }
-
         play.setOnClickListener {
-            if (engine.isPlaying()) {
-                engine.pause()
-            } else {
-                val ok = if (started) {
-                    engine.resume()
-                    true
-                } else {
-                    engine.start(paragraphs, fromIndex)
-                }
-                if (ok) started = true
+            val s = TtsController.snapshot()
+            when {
+                s.loading -> Unit
+                s.playing -> TtsController.pause()
+                s.paused -> TtsController.resume()
+                else -> TtsController.play(context, bookPath, bookTitle, paragraphs, fromIndex)
             }
         }
-        view.findViewById<View>(R.id.ttsPrev).setOnClickListener { engine.prev() }
-        view.findViewById<View>(R.id.ttsNext).setOnClickListener { engine.next() }
-        view.findViewById<View>(R.id.ttsSettings).setOnClickListener { engine.openSystemSettings() }
 
-        setOnDismissListener { engine.stop() }
+        view.findViewById<View>(R.id.ttsPrev).setOnClickListener { TtsController.prev() }
+        view.findViewById<View>(R.id.ttsNext).setOnClickListener { TtsController.next() }
+
+        view.findViewById<View>(R.id.dialogueRow).setOnClickListener {
+            val next = !TtsController.snapshot().dialogueMode
+            TtsController.setDialogueMode(next)
+            settings.ttsDialogue = next
+        }
+
+        view.findViewById<View>(R.id.sleep15).setOnClickListener { TtsController.setSleepTimer(15) }
+        view.findViewById<View>(R.id.sleep30).setOnClickListener { TtsController.setSleepTimer(30) }
+        view.findViewById<View>(R.id.sleep60).setOnClickListener { TtsController.setSleepTimer(60) }
+        view.findViewById<View>(R.id.sleepOff).setOnClickListener { TtsController.setSleepTimer(0) }
+
+        TtsController.addListener(this)
+
+        // 注意：这里只注销监听，**不停止播放** —— 收起面板继续读是明确需求
+        setOnDismissListener { TtsController.removeListener(this) }
     }
+
+    override fun onTtsChanged(s: TtsController.Snapshot) {
+        val view = root ?: return
+        val status = view.findViewById<TextView>(R.id.listenStatus) ?: return
+        status.post {
+            status.text = buildString {
+                append(s.message.ifEmpty { "点下面「开始朗读」" })
+                if (s.total > 0 && (s.playing || s.paused || s.paragraph > 0)) {
+                    val current = (s.paragraph + 1).coerceAtMost(s.total)
+                    append("\n第 $current / ${s.total} 段")
+                }
+                if (s.sleepAtUptime > 0) {
+                    val left = ((s.sleepAtUptime - SystemClock.uptimeMillis()) / 60_000L).coerceAtLeast(0)
+                    append("\n定时：约 $left 分钟后停止")
+                }
+            }
+
+            view.findViewById<TextView>(R.id.ttsPlay).text = when {
+                s.loading -> "准备中…"
+                s.playing -> "暂停"
+                s.paused -> "继续"
+                else -> "开始朗读"
+            }
+
+            val dialogueState = view.findViewById<TextView>(R.id.dialogueState)
+            dialogueState.text = if (s.dialogueMode) "已开启" else "已关闭"
+            dialogueState.setTextColor(
+                if (s.dialogueMode) Color.parseColor("#3E6B5B") else Color.parseColor("#8A7C68")
+            )
+
+            renderVoices(view, s.voice)
+        }
+    }
+
+    private fun renderVoices(view: View, selected: Voice) {
+        val row = view.findViewById<LinearLayout>(R.id.voiceRow)
+        val voices = Voice.values()
+
+        if (row.childCount != voices.size) {
+            row.removeAllViews()
+            voices.forEach { voice ->
+                val chip = TextView(context).apply {
+                    text = voice.label
+                    textSize = 14f
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(14), dp(8), dp(14))
+                    layoutParams = LinearLayout.LayoutParams(
+                        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                    ).apply { setMargins(0, 0, dp(8), 0) }
+                }
+                chip.setOnClickListener {
+                    TtsController.setVoice(voice)
+                    settings.ttsVoiceKey = voice.key
+                }
+                row.addView(chip)
+            }
+        }
+
+        voices.forEachIndexed { index, voice ->
+            val chip = row.getChildAt(index) as? TextView ?: return@forEachIndexed
+            val on = voice.key == selected.key
+            chip.background = rounded(
+                if (on) Color.parseColor("#3E6B5B") else Color.parseColor("#F1EAD9")
+            )
+            chip.setTextColor(if (on) Color.WHITE else Color.parseColor("#4A3E2C"))
+        }
+    }
+
+    private fun rounded(color: Int): GradientDrawable = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(10).toFloat()
+    }
+
+    private fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
 }

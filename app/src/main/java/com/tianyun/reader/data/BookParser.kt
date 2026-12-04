@@ -16,11 +16,19 @@ object BookParser {
         val paragraphs: List<String>,
         val isComic: Boolean = false,
         val imageFiles: List<File> = emptyList(),
-        val title: String = ""
+        val title: String = "",
+        val chapters: List<Chapter> = emptyList()
     )
 
     fun parse(file: File, cacheDir: File): Result = when (file.extension.lowercase()) {
-        "txt" -> Result(BookText.split(file), title = file.nameWithoutExtension)
+        "txt" -> {
+            val paragraphs = BookText.split(file)
+            Result(
+                paragraphs,
+                title = file.nameWithoutExtension,
+                chapters = Chapters.detect(paragraphs)
+            )
+        }
         "epub" -> parseEpub(file)
         "cbz", "zip" -> parseComic(file, cacheDir)
         else -> Result(listOf("不支持的格式"))
@@ -148,17 +156,25 @@ object BookParser {
                 }
             }
 
-            // 3. 按 spine 顺序提取正文段落
+            // 3. 按 spine 顺序提取正文段落，同时记录每一节（EPUB 的一节通常就是一"章"）
             val paragraphs = mutableListOf<String>()
+            val chapters = mutableListOf<Chapter>()
             for (idref in spine) {
                 val href = manifest[idref] ?: continue
                 val fullPath = if (baseDir.isEmpty()) href else "$baseDir/$href"
                 val entry = z.getEntry(fullPath) ?: continue
-                z.getInputStream(entry).use { stream -> extractText(stream, paragraphs) }
+                val start = paragraphs.size
+                val heading = z.getInputStream(entry).use { stream -> extractText(stream, paragraphs) }
+                if (paragraphs.size > start) {
+                    val name = heading?.trim()?.take(40)?.takeIf { it.isNotEmpty() }
+                        ?: "第 ${chapters.size + 1} 节"
+                    chapters.add(Chapter(name, start))
+                }
             }
-            val finalParagraphs = if (paragraphs.isEmpty()) listOf("未能提取到正文（可能是加密或特殊格式）")
-                                  else paragraphs.filter { it.isNotBlank() }
-            return Result(finalParagraphs, title = title)
+            // 注意：不能在这里 filter 掉空段，否则章节的 start 下标会整体错位
+            val finalParagraphs: List<String> =
+                if (paragraphs.isEmpty()) listOf("未能提取到正文（可能是加密或特殊格式）") else paragraphs
+            return Result(finalParagraphs, title = title, chapters = chapters)
         } catch (e: Exception) {
             return Result(listOf("EPUB 解析失败：${e.message}"))
         } finally {
@@ -166,26 +182,34 @@ object BookParser {
         }
     }
 
-    /** 从 XHTML 里取 p/h1-h6/div 的文字，去掉标签 */
-    private fun extractText(stream: InputStream, out: MutableList<String>) {
+    /** 从 XHTML 里取 p/h1-h6/div 的文字，去掉标签；返回本节第一个标题（用于目录） */
+    private fun extractText(stream: InputStream, out: MutableList<String>): String? {
         val parser = Xml.newPullParser()
+        var heading: String? = null
         try {
             parser.setInput(stream, null)
             val captureTags = setOf("p", "h1", "h2", "h3", "h4", "h5", "h6", "div", "li")
             var event = parser.eventType
             var capturing = false
+            var capturingHeading = false
             val buffer = StringBuilder()
             while (event != XmlPullParser.END_DOCUMENT) {
                 when (event) {
                     XmlPullParser.START_TAG -> if (parser.name.lowercase() in captureTags) {
+                        val tag = parser.name.lowercase()
                         capturing = true
+                        capturingHeading = tag == "h1" || tag == "h2" || tag == "h3"
                         buffer.setLength(0)
                     }
                     XmlPullParser.TEXT -> if (capturing) buffer.append(parser.text)
                     XmlPullParser.END_TAG -> if (parser.name.lowercase() in captureTags && capturing) {
                         val text = buffer.toString().replace(Regex("\\s+"), " ").trim()
-                        if (text.length > 1) out.add(text)
+                        if (text.length > 1) {
+                            out.add(text)
+                            if (heading == null && capturingHeading) heading = text
+                        }
                         capturing = false
+                        capturingHeading = false
                         buffer.setLength(0)
                     }
                 }
@@ -194,5 +218,6 @@ object BookParser {
         } catch (e: Exception) {
             // 单个文件解析失败不影响整本书
         }
+        return heading
     }
 }

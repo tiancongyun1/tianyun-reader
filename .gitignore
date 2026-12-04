@@ -16,6 +16,12 @@ captures/
 对话备份/
 项目备忘.md
 
+# 离线语音：体积大，由 CI 构建时下载（见 .github/workflows/android.yml）
+app/libs/*.jar
+app/libs/*.aar
+app/src/main/jniLibs/
+app/src/main/assets/tts/
+
 # API 密钥等本地配置（绝不入库）
 .env
 .env.*

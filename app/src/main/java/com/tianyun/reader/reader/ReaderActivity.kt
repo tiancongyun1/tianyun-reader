@@ -1,67 +1,114 @@
 package com.tianyun.reader.reader
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.children
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.tianyun.reader.R
 import com.tianyun.reader.data.BookParser
+import com.tianyun.reader.data.Chapter
+import com.tianyun.reader.data.Chapters
 import com.tianyun.reader.data.CommentStore
 import com.tianyun.reader.data.ReadSettings
+import com.tianyun.reader.tts.TtsController
 import java.io.File
 
 /**
- * 阅读页：TXT/EPUB 段落阅读 + 段评 + 阅读设置 + 听书 + 进度记忆。
- * 漫画(CBZ) 由 MainActivity 分流到 ComicActivity。
+ * 阅读页（沉浸式）。
+ *
+ * 布局参考微信读书 / 番茄小说 / sakura-read：
+ * 默认只有正文，单击正文唤出顶栏（返回、书名、章节、百分比）和底部工具栏（目录、进度、听书、设置）。
+ *
+ * 听书交给 TtsController + 前台服务，所以退出本页也在继续读，回来还能接着听。
  */
 class ReaderActivity : AppCompatActivity() {
 
     private lateinit var store: CommentStore
     private lateinit var settings: ReadSettings
-    private lateinit var tts: TtsEngine
     private var adapter: ParagraphAdapter? = null
+
     private lateinit var recyclerView: RecyclerView
     private lateinit var loading: TextView
+    private lateinit var header: LinearLayout
+    private lateinit var bottomBar: LinearLayout
+    private lateinit var titleView: TextView
+    private lateinit var chapterView: TextView
+    private lateinit var percentView: TextView
+    private lateinit var backView: TextView
+
     private var bookId = ""
+    private var bookPath = ""
     private var paragraphs: List<String> = emptyList()
+    private var chapters: List<Chapter> = emptyList()
     private var bookTitle = ""
-    private val main = Handler(Looper.getMainLooper())
-    /** 进度恢复完成前不允许回写，否则会把上次的位置覆盖成 0 */
+    private var chromeVisible = false
     private var progressRestored = false
     private var loadToken = 0
+
+    private val main = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_reader)
 
         val path = intent.getStringExtra(EXTRA_PATH)
-        if (path == null) { finish(); return }
+        if (path == null) {
+            finish()
+            return
+        }
         val book = File(path)
-        if (!book.exists()) { finish(); return }
+        if (!book.exists()) {
+            finish()
+            return
+        }
 
         bookId = book.name
+        bookPath = book.absolutePath
         store = CommentStore(this)
         settings = ReadSettings(this)
-        tts = TtsEngine(this) { }
-        tts.init()   // 必须显式初始化，否则引擎实例为 null，点播放没有任何声音
 
         recyclerView = findViewById(R.id.paragraphList)
         loading = findViewById(R.id.readingLoading)
+        header = findViewById(R.id.readerHeader)
+        bottomBar = findViewById(R.id.readerBottom)
+        titleView = findViewById(R.id.readerTitle)
+        chapterView = findViewById(R.id.readerChapter)
+        percentView = findViewById(R.id.readerPercent)
+        backView = findViewById(R.id.readerBack)
+
         recyclerView.layoutManager = LinearLayoutManager(this)
+        recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                updateHeaderInfo()
+            }
+        })
 
-        findViewById<TextView>(R.id.readerTitle).text = book.nameWithoutExtension
-        findViewById<TextView>(R.id.readerBack).setOnClickListener { finish() }
-        findViewById<View>(R.id.btnSettings).setOnClickListener { showSettings() }
-        findViewById<View>(R.id.btnListen).setOnClickListener { showListen() }
+        titleView.text = book.nameWithoutExtension
+        backView.setOnClickListener { finish() }
+        findViewById<View>(R.id.navCatalog).setOnClickListener { showCatalog() }
+        findViewById<View>(R.id.navProgress).setOnClickListener { showProgress() }
+        findViewById<View>(R.id.navListen).setOnClickListener { showListen() }
+        findViewById<View>(R.id.navSettings).setOnClickListener { showSettings() }
 
-        // 解析放到后台线程：大 EPUB / 上千段的 TXT 在主线程解析会卡住甚至 ANR
+        loadBook(book)
+    }
+
+    private fun loadBook(book: File) {
         val token = ++loadToken
         // 解析很快时不要闪一下"正在打开"；超过 180ms 还没好再显示
         main.postDelayed({
@@ -76,52 +123,140 @@ class ReaderActivity : AppCompatActivity() {
             }
             main.post {
                 if (token != loadToken || isFinishing || isDestroyed) return@post
-                bindContent(result.paragraphs, result.title)
+                bindContent(result.paragraphs, result.title, result.chapters)
             }
         }.start()
     }
 
-    private fun bindContent(items: List<String>, title: String) {
+    private fun bindContent(items: List<String>, title: String, bookChapters: List<Chapter>) {
         loading.visibility = View.GONE
         paragraphs = items
+        chapters = bookChapters
         bookTitle = title.ifEmpty { bookId.substringBeforeLast('.') }
-        findViewById<TextView>(R.id.readerTitle).text = bookTitle
+        titleView.text = bookTitle
 
         val newAdapter = ParagraphAdapter(
             paragraphs = paragraphs,
             counts = store.counts(bookId),
-            onBubbleClick = { index -> showComments(index) }
+            onBubbleClick = { index -> showComments(index) },
+            onTextClick = { toggleChrome() }
         )
         adapter = newAdapter
         recyclerView.adapter = newAdapter
         applySettings()
 
-        // 恢复上次阅读进度：必须等布局完成后再定位，否则会跳到错误位置
-        val saved = settings.progress(bookId).coerceIn(0, (paragraphs.size - 1).coerceAtLeast(0))
+        // 正在朗读这本书时，优先跳到朗读位置；否则用上次阅读进度
+        val resumedByTts = TtsController.isReading(bookPath)
+        val saved = if (resumedByTts) TtsController.snapshot().paragraph else settings.progress(bookId)
+        val target = saved.coerceIn(0, (paragraphs.size - 1).coerceAtLeast(0))
+
         recyclerView.post {
-            if (saved > 0) {
-                (recyclerView.layoutManager as? LinearLayoutManager)
-                    ?.scrollToPositionWithOffset(saved, 0)
+            if (target > 0) {
+                (recyclerView.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(target, 0)
             }
             progressRestored = true
+            updateHeaderInfo()
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        loadToken++
-        tts.shutdown()
+    // ---------- 沉浸式工具栏 ----------
+
+    private fun toggleChrome() {
+        setChrome(!chromeVisible)
     }
+
+    private fun setChrome(visible: Boolean) {
+        chromeVisible = visible
+        val state = if (visible) View.VISIBLE else View.GONE
+        header.visibility = state
+        bottomBar.visibility = state
+        if (visible) updateHeaderInfo()
+    }
+
+    private fun updateHeaderInfo() {
+        percentView.text = "${percent()}%"
+        if (chapters.isEmpty()) {
+            chapterView.text = ""
+            return
+        }
+        val index = Chapters.indexOf(chapters, currentPosition())
+        chapterView.text = if (index in chapters.indices) chapters[index].title else ""
+    }
+
+    private fun currentPosition(): Int {
+        val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return 0
+        return lm.findFirstVisibleItemPosition().coerceAtLeast(0)
+    }
+
+    private fun percent(): Int {
+        if (paragraphs.isEmpty()) return 0
+        val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return 0
+        val last = lm.findLastVisibleItemPosition().coerceAtLeast(0)
+        return ((last + 1) * 100 / paragraphs.size).coerceIn(0, 100)
+    }
+
+    // ---------- 底部工具栏四个入口 ----------
+
+    private fun showCatalog() {
+        if (chapters.isEmpty()) {
+            Toast.makeText(this, "这本书没识别到章节标题，可以用「进度」跳转", Toast.LENGTH_SHORT).show()
+            return
+        }
+        setChrome(false)
+        ChapterSheet(this, chapters, currentPosition()) { start -> jumpTo(start) }.show()
+    }
+
+    private fun showProgress() {
+        setChrome(false)
+        ProgressSheet(this, paragraphs.size, currentPosition()) { target -> jumpTo(target) }.show()
+    }
+
+    private fun showListen() {
+        if (paragraphs.isEmpty()) return
+        ensureNotificationPermission()
+        setChrome(false)
+        ListenSheet(this, bookPath, bookTitle, paragraphs, currentPosition(), settings).show()
+    }
+
+    private fun showSettings() {
+        SettingsSheet(this, settings) { applySettings() }.show()
+    }
+
+    private fun jumpTo(position: Int) {
+        if (paragraphs.isEmpty()) return
+        val target = position.coerceIn(0, paragraphs.size - 1)
+        (recyclerView.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(target, 0)
+        // 正在朗读时，跳转也要带着朗读位置一起走，否则读的还是老地方
+        if (TtsController.isReading(bookPath)) TtsController.jumpTo(target)
+        updateHeaderInfo()
+    }
+
+    private fun showComments(index: Int) {
+        setChrome(false)
+        CommentSheet(this, bookId, index, store) {
+            adapter?.updateCounts(store.counts(bookId))
+        }.show()
+    }
+
+    // ---------- 样式 ----------
 
     private fun applySettings() {
         val theme = settings.themeIndex.coerceIn(0, ReadSettings.THEME_BG.size - 1)
-        findViewById<LinearLayout>(R.id.readerRoot).setBackgroundColor(ReadSettings.THEME_BG[theme])
-        // 顶栏跟着主题走，否则夜间模式下上面挂一条亮色条，比正文还刺眼
-        findViewById<LinearLayout>(R.id.readerHeader).setBackgroundColor(ReadSettings.THEME_HEADER[theme])
-        findViewById<TextView>(R.id.readerTitle).setTextColor(ReadSettings.THEME_HEADER_TEXT[theme])
-        findViewById<TextView>(R.id.readerBack).setTextColor(ReadSettings.THEME_HEADER_TEXT[theme])
-        loading.setTextColor(ReadSettings.THEME_HEADER_TEXT[theme])
-        // 状态栏也一起配色，浅色主题用深色图标
+        findViewById<FrameLayout>(R.id.readerRoot).setBackgroundColor(ReadSettings.THEME_BG[theme])
+
+        // 工具栏半透明浮在正文上，和微信读书一样不过度遮挡
+        val barBg = withAlpha(ReadSettings.THEME_HEADER[theme], 0xF2)
+        header.setBackgroundColor(barBg)
+        bottomBar.setBackgroundColor(barBg)
+
+        val barText = ReadSettings.THEME_HEADER_TEXT[theme]
+        titleView.setTextColor(ReadSettings.THEME_TEXT[theme])
+        chapterView.setTextColor(barText)
+        percentView.setTextColor(barText)
+        backView.setTextColor(barText)
+        bottomBar.children.forEach { (it as? TextView)?.setTextColor(barText) }
+        loading.setTextColor(barText)
+
         runCatching {
             window.statusBarColor = ReadSettings.THEME_HEADER[theme]
             WindowCompat.getInsetsController(window, window.decorView)
@@ -129,8 +264,13 @@ class ReaderActivity : AppCompatActivity() {
         }
 
         val customTypeface: Typeface? = if (settings.fontIndex == 1) {
-            try { Typeface.createFromAsset(assets, "fonts/lxgw.ttf") } catch (e: Exception) { null }
+            try {
+                Typeface.createFromAsset(assets, "fonts/lxgw.ttf")
+            } catch (e: Exception) {
+                null
+            }
         } else null
+
         adapter?.applyStyle(
             size = settings.textSize.toFloat(),
             spacing = settings.lineSpacing,
@@ -141,35 +281,62 @@ class ReaderActivity : AppCompatActivity() {
         )
     }
 
-    private fun showComments(index: Int) {
-        CommentSheet(this, bookId, index, store) {
-            adapter?.updateCounts(store.counts(bookId))
-        }.show()
+    private fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha shl 24)
+
+    // ---------- 听书跟随 ----------
+
+    private val ttsListener = object : TtsController.Listener {
+        override fun onTtsChanged(s: TtsController.Snapshot) {
+            if (!TtsController.isReading(bookPath)) return
+            if (!s.playing) return
+            val position = s.paragraph
+            if (position !in paragraphs.indices) return
+            recyclerView.post {
+                val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return@post
+                val first = lm.findFirstVisibleItemPosition()
+                val last = lm.findLastVisibleItemPosition()
+                // 只在朗读段落跑出屏幕时才滚，避免每句都抖动
+                if (position < first || position > last) {
+                    lm.scrollToPositionWithOffset(position, 0)
+                }
+                updateHeaderInfo()
+            }
+        }
     }
 
-    private fun showSettings() {
-        SettingsSheet(this, settings) { applySettings() }.show()
+    override fun onStart() {
+        super.onStart()
+        TtsController.addListener(ttsListener)
     }
 
-    private fun showListen() {
-        if (paragraphs.isEmpty()) return
-        // 从当前可见段落开始朗读
-        val lm = recyclerView.layoutManager as? LinearLayoutManager
-        val from = lm?.findFirstVisibleItemPosition()?.coerceAtLeast(0) ?: 0
-        ListenSheet(this, tts, paragraphs, settings, from).show()
-    }
-
-    /** 记录阅读进度：只有恢复完成后才回写，避免把旧位置覆盖成 0 */
     override fun onStop() {
         super.onStop()
+        TtsController.removeListener(ttsListener)
         if (!progressRestored || paragraphs.isEmpty()) return
-        val lm = recyclerView.layoutManager as? LinearLayoutManager
-        lm?.findFirstVisibleItemPosition()?.let { pos ->
-            if (pos >= 0 && pos < paragraphs.size) settings.saveProgress(bookId, pos)
+        val position = currentPosition()
+        if (position in paragraphs.indices) settings.saveProgress(bookId, position)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        loadToken++
+        TtsController.removeListener(ttsListener)
+    }
+
+    private fun ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            ActivityCompat.requestPermissions(
+                this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATION
+            )
         }
     }
 
     companion object {
         const val EXTRA_PATH = "book_path"
+        private const val REQUEST_NOTIFICATION = 9001
     }
 }

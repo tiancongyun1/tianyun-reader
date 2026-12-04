@@ -24,8 +24,56 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      # 离线神经语音：sherpa-onnx 推理库 + Piper 中文双音色模型
+      # 体积大（约 65MB），不入仓库，构建时下载，避免仓库膨胀
+      - name: 准备离线神经语音引擎
+        run: |
+          set -e
+          mkdir -p app/libs app/src/main/jniLibs app/src/main/assets/tts
+
+          echo "::group::sherpa-onnx 推理库"
+          curl -fL --retry 3 --retry-delay 3 -o /tmp/sherpa.aar \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.18/sherpa-onnx-1.12.18.aar
+          unzip -o -q /tmp/sherpa.aar -d /tmp/sherpa
+          cp /tmp/sherpa/classes.jar app/libs/sherpa-onnx.jar
+          cp -r /tmp/sherpa/jni/. app/src/main/jniLibs/
+          ls app/src/main/jniLibs
+          echo "::endgroup::"
+
+          echo "::group::中文语音模型"
+          cd /tmp
+          for name in xiao_ya chaowen; do
+            pkg="vits-piper-zh_CN-${name}-medium-int8"
+            echo "下载 $pkg"
+            curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o "$pkg.tar.bz2" \
+              "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$pkg.tar.bz2"
+            tar -xjf "$pkg.tar.bz2"
+            dst="$GITHUB_WORKSPACE/app/src/main/assets/tts/$name"
+            mkdir -p "$dst"
+            onnx=$(ls "$pkg"/*.onnx | head -1)
+            echo "模型文件: $onnx"
+            cp "$onnx" "$dst/model.onnx"
+            cp "$pkg"/tokens.txt "$dst/tokens.txt"
+            cp "$pkg"/lexicon.txt "$dst/lexicon.txt" 2>/dev/null || true
+            echo "--- $pkg 内容 ---"; ls -lh "$pkg"
+          done
+          # 两个音色共用一份 espeak-ng-data，省 13MB
+          for src in /tmp/vits-piper-zh_CN-xiao_ya-medium-int8 /tmp/vits-piper-zh_CN-chaowen-medium-int8; do
+            if [ -d "$src/espeak-ng-data" ]; then
+              cp -r "$src/espeak-ng-data" "$GITHUB_WORKSPACE/app/src/main/assets/tts/espeak-ng-data"
+              echo "espeak-ng-data 来自 $src"
+              break
+            fi
+          done
+          if [ ! -d "$GITHUB_WORKSPACE/app/src/main/assets/tts/espeak-ng-data" ]; then
+            echo "::error::模型包里没有 espeak-ng-data，中文发音会失败"
+            exit 1
+          fi
+          du -sh "$GITHUB_WORKSPACE/app/src/main/assets/tts"
+          echo "::endgroup::"
+
       - name: 构建 Debug APK
-        run: gradle :app:assembleDebug --no-daemon
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v4

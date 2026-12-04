@@ -31,6 +31,16 @@ class ReadSettings(context: Context) {
         get() = prefs.getFloat(KEY_TTS_SPEED, 1.0f)
         set(value) = prefs.edit().putFloat(KEY_TTS_SPEED, value.coerceIn(0.5f, 2.0f)).apply()
 
+    /** 主音色 key（chaowen 男声 / xiaoya 女声） */
+    var ttsVoiceKey: String
+        get() = prefs.getString(KEY_TTS_VOICE, "chaowen") ?: "chaowen"
+        set(value) = prefs.edit().putString(KEY_TTS_VOICE, value).apply()
+
+    /** 分角色朗读：旁白与对白换不同音色 */
+    var ttsDialogue: Boolean
+        get() = prefs.getBoolean(KEY_TTS_DIALOGUE, true)
+        set(value) = prefs.edit().putBoolean(KEY_TTS_DIALOGUE, value).apply()
+
     fun saveProgress(bookId: String, paragraph: Int) =
         prefs.edit().putInt("$KEY_PROGRESS$bookId", paragraph).apply()
 
@@ -45,6 +55,8 @@ class ReadSettings(context: Context) {
         private const val KEY_THEME = "theme"
         private const val KEY_FONT = "font"
         private const val KEY_TTS_SPEED = "tts_speed"
+        private const val KEY_TTS_VOICE = "tts_voice"
+        private const val KEY_TTS_DIALOGUE = "tts_dialogue"
         private const val KEY_PROGRESS = "progress_"
 
         val THEME_BG = intArrayOf(0xFFF5EFE0.toInt(), 0xFFE3EDE0.toInt(), 0xFFF0E2C8.toInt(), 0xFF22201E.toInt())

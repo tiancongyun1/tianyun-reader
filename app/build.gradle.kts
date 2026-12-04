@@ -11,9 +11,11 @@ android {
         applicationId = "com.tianyun.reader"
         minSdk = 26          // Android 8.0
         targetSdk = 35       // 阶段 5 再升 36 并回归验证
-        versionCode = 3
-        versionName = "0.2.1-stage2"
+        versionCode = 4
+        versionName = "0.3.0-stage3"
         resourceConfigurations += listOf("zh", "en")
+        // 只打包手机常用的两个 ABI，推理库的 so 体积能省一半
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildTypes {
@@ -37,6 +39,15 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    // onnx 模型不要压缩：压缩后每次加载都要先解压到内存，启动朗读会明显变慢
+    androidResources {
+        noCompress += listOf("onnx")
+    }
+
+    packaging {
+        jniLibs { useLegacyPackaging = false }
+    }
 }
 
 dependencies {
@@ -45,4 +56,10 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.2.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+
+    // 本地没有这个 jar 时跳过，避免本机（无 CI 下载步骤）配置阶段就失败
+    val sherpaJar = file("libs/sherpa-onnx.jar")
+    if (sherpaJar.exists()) {
+        implementation(files(sherpaJar))
+    }
 }

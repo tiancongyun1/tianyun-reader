@@ -1,117 +1,159 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+    沉浸式阅读页（参考微信读书 / 番茄小说 / sakura-read）：
+    正文全屏，顶栏和底部工具栏默认隐藏，单击正文才浮出来。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/readerRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:fitsSystemWindows="true"
     android:background="#F5EFE0">
 
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/paragraphList"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:paddingStart="22dp"
+        android:paddingEnd="22dp"
+        android:paddingTop="30dp"
+        android:paddingBottom="48dp"
+        android:clipToPadding="false" />
+
+    <TextView
+        android:id="@+id/readingLoading"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:text="正在打开…"
+        android:textSize="15sp"
+        android:textColor="#8A7C68"
+        android:visibility="gone" />
+
+    <!-- 顶栏 -->
     <LinearLayout
         android:id="@+id/readerHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_gravity="top"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="10dp"
-        android:background="#E8DCC4">
+        android:paddingStart="8dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:background="#F2E8DCC4"
+        android:visibility="gone">
 
         <TextView
             android:id="@+id/readerBack"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="‹ 书架"
-            android:textSize="17sp"
+            android:text="‹"
+            android:textSize="30sp"
             android:textColor="#6B5334"
-            android:paddingEnd="10dp"
-            android:paddingStart="4dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp" />
+            android:paddingStart="8dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="4dp" />
 
-        <TextView
-            android:id="@+id/readerTitle"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:textColor="#332C22"
-            android:singleLine="true"
-            android:ellipsize="end" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/readerTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:textColor="#332C22"
+                android:singleLine="true"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/readerChapter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="11sp"
+                android:textColor="#8A7C68"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:paddingTop="2dp" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/btnListen"
+            android:id="@+id/readerPercent"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="听书"
-            android:textSize="14sp"
-            android:textColor="#FFFFFF"
-            android:textStyle="bold"
-            android:background="@drawable/bg_import_button"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:layout_marginEnd="8dp" />
-
-        <TextView
-            android:id="@+id/btnSettings"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="设置"
-            android:textSize="14sp"
-            android:textColor="#FFFFFF"
-            android:textStyle="bold"
-            android:background="@drawable/bg_import_button"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp" />
+            android:text="0%"
+            android:textSize="12sp"
+            android:textColor="#6B5334"
+            android:paddingStart="10dp" />
 
     </LinearLayout>
 
-    <FrameLayout
+    <!-- 底部工具栏：目录 / 进度 / 听书 / 设置 -->
+    <LinearLayout
+        android:id="@+id/readerBottom"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="horizontal"
+        android:paddingTop="8dp"
+        android:paddingBottom="10dp"
+        android:background="#F2E8DCC4"
+        android:visibility="gone">
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/paragraphList"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:paddingStart="22dp"
-            android:paddingEnd="22dp"
-            android:paddingTop="16dp"
-            android:paddingBottom="48dp"
-            android:clipToPadding="false" />
-
-        <!-- 翻页页边阴影：仿真书本左右页边缘的立体感 -->
-        <View
-            android:layout_width="12dp"
-            android:layout_height="match_parent"
-            android:layout_gravity="start"
-            android:background="@drawable/bg_page_edge" />
-
-        <View
-            android:layout_width="12dp"
-            android:layout_height="match_parent"
-            android:layout_gravity="end"
-            android:background="@drawable/bg_page_edge" />
-
-        <!-- 大文件解析中（EPUB/长文本），避免白屏让人以为卡死 -->
         <TextView
-            android:id="@+id/readingLoading"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:id="@+id/navCatalog"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:gravity="center"
-            android:text="正在打开…"
-            android:textSize="15sp"
-            android:textColor="#8A7C68"
-            android:visibility="gone" />
+            android:padding="6dp"
+            android:lineSpacingExtra="2dp"
+            android:text="☰\n目录"
+            android:textSize="12sp"
+            android:textColor="#5A4A32" />
 
-    </FrameLayout>
+        <TextView
+            android:id="@+id/navProgress"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="6dp"
+            android:lineSpacingExtra="2dp"
+            android:text="◐\n进度"
+            android:textSize="12sp"
+            android:textColor="#5A4A32" />
 
-</LinearLayout>
+        <TextView
+            android:id="@+id/navListen"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="6dp"
+            android:lineSpacingExtra="2dp"
+            android:text="🎧\n听书"
+            android:textSize="12sp"
+            android:textColor="#5A4A32" />
+
+        <TextView
+            android:id="@+id/navSettings"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="6dp"
+            android:lineSpacingExtra="2dp"
+            android:text="Aa\n设置"
+            android:textSize="12sp"
+            android:textColor="#5A4A32" />
+
+    </LinearLayout>
+
+</FrameLayout>

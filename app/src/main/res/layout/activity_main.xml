@@ -14,7 +14,7 @@
         android:paddingStart="20dp"
         android:paddingEnd="20dp"
         android:paddingTop="16dp"
-        android:paddingBottom="14dp">
+        android:paddingBottom="10dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -56,40 +56,84 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- 书架：横向可滚动的书脊 -->
-    <HorizontalScrollView
+    <!-- 书架区：按下方分类切换 -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:fillViewport="false"
-        android:scrollbars="none">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-        <LinearLayout
-            android:id="@+id/shelfRow"
-            android:layout_width="wrap_content"
+        <HorizontalScrollView
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp" />
-    </HorizontalScrollView>
+            android:fillViewport="false"
+            android:scrollbars="none">
 
-    <!-- 书架隔板 -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="10dp"
-        android:layout_marginTop="2dp"
-        android:background="@drawable/bg_shelf_plank" />
+            <LinearLayout
+                android:id="@+id/shelfRow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp" />
+        </HorizontalScrollView>
 
-    <!-- 底部说明 -->
-    <TextView
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="10dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_shelf_plank" />
+
+        <TextView
+            android:id="@+id/shelfHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:gravity="center_horizontal"
+            android:text="@string/hint_stage0"
+            android:textColor="#C8D4C8"
+            android:textSize="13sp"
+            android:lineSpacingExtra="6dp" />
+
+    </LinearLayout>
+
+    <!-- 底部分类：小说 / 漫画 -->
+    <LinearLayout
+        android:id="@+id/tabBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:paddingStart="20dp"
-        android:paddingEnd="20dp"
-        android:gravity="center_horizontal"
-        android:text="@string/hint_stage0"
-        android:textColor="#C8D4C8"
-        android:textSize="13sp"
-        android:lineSpacingExtra="6dp" />
+        android:orientation="horizontal"
+        android:background="#F21B2C22"
+        android:paddingTop="6dp"
+        android:paddingBottom="8dp">
+
+        <TextView
+            android:id="@+id/tabNovel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="8dp"
+            android:lineSpacingExtra="2dp"
+            android:text="📖\n小说"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF" />
+
+        <TextView
+            android:id="@+id/tabComic"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="8dp"
+            android:lineSpacingExtra="2dp"
+            android:text="🖼\n漫画"
+            android:textSize="12sp"
+            android:textColor="#A8B8AC" />
+
+    </LinearLayout>
 
 </LinearLayout>
