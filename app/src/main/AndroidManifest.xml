@@ -35,6 +35,11 @@
             android:name=".reader.ComicActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".tts.VoiceLibraryActivity"
+            android:exported="false"
+            android:theme="@style/Theme.TianyunReader" />
+
         <service
             android:name=".tts.TtsService"
             android:exported="false"

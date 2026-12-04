@@ -135,6 +135,93 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal" />
 
+        <TextView
+            android:id="@+id/voiceLibraryBtn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:text="打开音色库（174 种声音 · 按需下载）"
+            android:textSize="13sp"
+            android:textColor="#3E6B5B"
+            android:background="@drawable/bg_input"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp" />
+
+        <!-- 场景背景音 -->
+        <LinearLayout
+            android:id="@+id/ambienceRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="14dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="场景背景音"
+                    android:textSize="14sp"
+                    android:textColor="#332C22" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="枪战/战场自动配环境音，朗读时自动压低"
+                    android:textSize="12sp"
+                    android:textColor="#8A7C68"
+                    android:paddingTop="2dp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/ambienceState"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="已关闭"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="#8A7C68"
+                android:background="@drawable/bg_input"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingBottom="4dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="背景音音量"
+                android:textSize="12sp"
+                android:textColor="#6B5334" />
+
+            <SeekBar
+                android:id="@+id/ambienceBar"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:max="100"
+                android:progress="30" />
+        </LinearLayout>
+
         <!-- 分角色朗读 -->
         <LinearLayout
             android:id="@+id/dialogueRow"

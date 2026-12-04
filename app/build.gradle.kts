@@ -58,6 +58,8 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     // 书城：解析 Legado 书源的 CSS 规则 / OPDS 页面（纯 Java，约 300KB）
     implementation("org.jsoup:jsoup:1.17.2")
+    // 音色库：解压 AIShell3 语音包（tar.bz2），纯 Java
+    implementation("org.apache.commons:commons-compress:1.26.2")
 
     // 本地没有这个 jar 时跳过，避免本机（无 CI 下载步骤）配置阶段就失败
     val sherpaJar = file("libs/sherpa-onnx.jar")

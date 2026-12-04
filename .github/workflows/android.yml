@@ -65,6 +65,20 @@ jobs:
           du -sh "$GITHUB_WORKSPACE/app/src/main/assets/tts"
           echo "::endgroup::"
 
+          # 场景背景音：CC0 音效（sparklinlabs/superpowers-asset-packs，CC0 无需署名）
+          # 只放真实对应的音效；没有合适 CC0 素材的场景不放假文件，运行时安全降级静音
+          echo "::group::场景背景音（CC0）"
+          mkdir -p "$GITHUB_WORKSPACE/app/src/main/assets/ambience"
+          SFX_BASE="https://raw.githubusercontent.com/sparklinlabs/superpowers-asset-packs/master/western-fps-2d/sounds"
+          # 枪战/战场：真实机枪声
+          curl -fL --retry 5 --retry-delay 3 -s -o "$GITHUB_WORKSPACE/app/src/main/assets/ambience/battle.ogg" \
+            "$SFX_BASE/machinegun.wav" && echo "battle OK" || echo "battle 跳过（该场景将静音）"
+          # 爆炸战场环境音
+          curl -fL --retry 5 --retry-delay 3 -s -o "$GITHUB_WORKSPACE/app/src/main/assets/ambience/war.ogg" \
+            "$SFX_BASE/desert-ambience.ogg" && echo "war OK" || echo "war 跳过"
+          ls -lh "$GITHUB_WORKSPACE/app/src/main/assets/ambience" || true
+          echo "::endgroup::"
+
       - name: 构建 Debug APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 

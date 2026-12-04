@@ -119,6 +119,7 @@ object TtsController {
 
     private fun loop() {
         val ctx = appContext ?: return
+        AmbiencePlayer.install(ctx)
         if (!NeuralTts.install(ctx)) {
             fail(NeuralTts.lastError.ifEmpty { "内置语音模型安装失败" })
             return
@@ -153,6 +154,9 @@ object TtsController {
                 continue
             }
 
+            // 场景背景音：整段文本判定一次，连续命中才切场景（误判容忍）
+            AmbiencePlayer.observe(paragraphs[index])
+
             // 预取下一段开头，避免每段开头都要等合成（樱读的做法）
             prefetchParagraph(index + 1)
 
@@ -163,7 +167,7 @@ object TtsController {
                 while (halted && running) Thread.sleep(80)
                 if (!running) return
 
-                val wanted = if (dialogueMode && seg.dialogue) Voice.CHAOWEN else voice
+                val wanted = voiceFor(seg.dialogue)
                 val audio = pipeline.take(ctx, wanted, seg.text, speed)
                     ?: pipeline.take(ctx, voice, seg.text, speed)
                 if (audio == null || audio.samples.isEmpty()) {
@@ -185,7 +189,11 @@ object TtsController {
                     )
                 }
 
-                if (!player.play(audio.samples, audio.sampleRate)) {
+                // ducking：朗读时压低背景音，句子播完恢复
+                AmbiencePlayer.duck(true)
+                val played = player.play(audio.samples, audio.sampleRate)
+                AmbiencePlayer.duck(false)
+                if (!played) {
                     player.reset()
                     if (!running) return
                     jumped = true
@@ -198,19 +206,37 @@ object TtsController {
         }
     }
 
+    /**
+     * 按段落类型选音色。
+     * - 内置音色：对白用超文（区分旁白），保持原有行为
+     * - 语音包：对白用「对白」角色卡映射的 sid，旁白用「旁白」映射的 sid；
+     *   没映射则退回当前 voice
+     */
+    private fun voiceFor(isDialogue: Boolean): Voice {
+        if (!dialogueMode) return voice
+        if (!voice.builtIn && voice.model == "aishell3") {
+            val ctx = appContext ?: return voice
+            val sid = VoicePackStore.dialogueSid(ctx).takeIf { it >= 0 }
+            if (sid != null) return VoicePackStore.voiceFor(ctx, sid) ?: voice
+            return voice
+        }
+        if (isDialogue) return Voice.CHAOWEN
+        return voice
+    }
+
     private fun prefetchParagraph(pIndex: Int) {
         val ctx = appContext ?: return
         if (pIndex >= paragraphs.size) return
         val segs = SpeechText.segments(paragraphs[pIndex]).take(5)
         for (seg in segs) {
-            val v = if (dialogueMode && seg.dialogue) Voice.CHAOWEN else voice
-            pipeline.prefetch(ctx, v, seg.text, speed)
+            pipeline.prefetch(ctx, voiceFor(seg.dialogue), seg.text, speed)
         }
     }
 
     private fun finish() {
         running = false
         halted = false
+        AmbiencePlayer.stop()
         publish {
             it.copy(
                 playing = false, paused = false, loading = false,
@@ -223,6 +249,7 @@ object TtsController {
     private fun fail(message: String) {
         running = false
         halted = false
+        AmbiencePlayer.stop()
         publish { it.copy(playing = false, paused = false, loading = false, message = message) }
         stopService()
     }
@@ -231,6 +258,7 @@ object TtsController {
         if (!running) return
         halted = true
         player.pause()
+        AmbiencePlayer.duck(true)
         publish { it.copy(paused = true, playing = false, message = "已暂停（可退出页面，回来继续）") }
     }
 
@@ -238,6 +266,7 @@ object TtsController {
         if (!running) return
         halted = false
         player.resume()
+        AmbiencePlayer.duck(false)
         publish { it.copy(paused = false, playing = true, message = "朗读中") }
     }
 
@@ -299,6 +328,7 @@ object TtsController {
 
     fun stop() {
         shutdownLoop()
+        AmbiencePlayer.stop()
         publish {
             it.copy(playing = false, paused = false, loading = false, message = "已停止朗读", sleepAtUptime = 0L)
         }

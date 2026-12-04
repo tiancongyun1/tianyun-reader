@@ -84,7 +84,10 @@
 - 在线段评交互（阶段 4 迭代 2）：待调研
 - 下载源与公版资源（阶段 4 迭代 3）：Legado / 樱读 / Mihon / Thorium / Olib / Gutendex / 微信读书 / 起点 → ✅ 已登记，见 STAGE4-ITER3-DESIGN.md §1-2
 - 主页改造（阶段 4 迭代 3）：Mihon / 微信读书 / 起点 → ✅ 已登记，见 STAGE4-ITER3-DESIGN.md §1-3
-- 本地 AI 助手（阶段 6）：樱读 LiteRT-LM / Qwen3.5-0.8B / LFM2.5-1.2B / Urja Labs 实测 → ✅ 已调研，模型定 Qwen3.5-0.8B，实现待阶段 6
+- 本地 AI 助手（迭代 4b）：樱读 LiteRT-LM / ColorTxt / ReadAny / anx-reader / 微信读书 / 番茄 → ✅ 已登记，见 STAGE5-DESIGN.md §1.1，模型定 **Qwen3-1.7B**（1.63GB 按需下载，用户 12-04 拍板换强档），Kotlin 需升 2.2.21
+- 多说话人语音包（迭代 4a）：樱读 / sherpa-onnx AIShell3 / 妙幕 / dsh-voice-mode / 微信读书 / 喜马拉雅 → ✅ 已登记，见 STAGE5-DESIGN.md §1.2，模型定 AIShell3（174 speaker，29MB）
+- 场景背景音（迭代 4a）：Kenney CC0 / sparklinlabs / Audible / 微信读书 / Legado / 静读天下 / KOReader → ✅ 已登记，见 STAGE5-DESIGN.md §1.3，CC0 精简包
+- 爬虫与隐藏 WebView（用户 12-04 提出）：❌ 不吸收，内置盗版站爬虫+绕过 token 墙违反工具中立，理由见 STAGE5-DESIGN.md §0.1
 - 分页引擎与仿真翻页（阶段 5）：待调研
 
 ---

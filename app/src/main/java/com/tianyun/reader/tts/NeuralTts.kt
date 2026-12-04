@@ -9,30 +9,14 @@ import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import java.io.File
 
 /**
- * 内置的离线音色。
- *
- * 底层是 VITS 模型（Piper 格式的 VITS，22.05kHz）——sherpa-onnx 官方文档里
- * 这类模型就叫 "VITS Piper"，加载走 OfflineTtsVitsModelConfig。
- * 完全离线、不联网、不依赖系统语音引擎。
- *
- * 目前是两套真实模型（男声/女声）。更多音色不做"调音调假装出来的假音色"，
- * 阶段 5 用按需下载的真实语音包实现（见 docs/DESIGN.md M5）。
- */
-enum class Voice(
-    val key: String,
-    val model: String,
-    val label: String,
-    val hint: String
-) {
-    CHAOWEN("chaowen", "chaowen", "超文 · 男声", "沉稳，适合正文"),
-    XIAOYA("xiaoya", "xiaoya", "小雅 · 女声", "柔和，适合正文")
-}
-
-/**
  * 神经网络语音引擎（sherpa-onnx + VITS）。
  *
- * 模型放在 assets/tts 下（构建时由 CI 下载，不进仓库），首次启动释放到
- * filesDir/tts 再按绝对路径加载 —— onnx 文件直接从 assets 读会额外占一份内存。
+ * 两类模型：
+ * - 内置音色（chaowen/xiaoya）：随包发布，CI 下载后放 assets/tts，首次启动释放到
+ *   filesDir/tts —— onnx 文件直接从 assets 读会额外占一份内存
+ * - AIShell3 语音包：用户按需下载到 filesDir/tts/aishell3，一个模型 174 个说话人
+ *
+ * 引擎按 model 名缓存：AIShell3 所有音色共用一个引擎，sid 在 generate 时传入。
  */
 object NeuralTts {
 
@@ -47,16 +31,15 @@ object NeuralTts {
 
     fun voiceDir(context: Context, voice: Voice): File = File(rootDir(context), voice.model)
 
-    /** 首次启动把模型从 assets 释放到私有目录；已释放过则直接返回 */
+    /** 首次启动把内置模型从 assets 释放到私有目录；已释放过则直接返回 */
     fun install(context: Context): Boolean {
         val root = rootDir(context)
         val stamp = File(root, STAMP)
-        if (stamp.exists() && modelsPresent(context)) return true
+        if (stamp.exists() && builtInPresent(context)) return true
         return try {
-            root.deleteRecursively()
             root.mkdirs()
             copyAssetDir(context.assets, "tts", root)
-            val ok = modelsPresent(context)
+            val ok = builtInPresent(context)
             if (ok) {
                 stamp.writeText("ok")
             } else {
@@ -69,9 +52,16 @@ object NeuralTts {
         }
     }
 
-    private fun modelsPresent(context: Context): Boolean =
-        Voice.values().map { it.model }.distinct().all {
+    private fun builtInPresent(context: Context): Boolean =
+        Voice.BUILT_IN.map { it.model }.distinct().all {
             File(rootDir(context), it).let { dir -> File(dir, "model.onnx").length() > 512 * 1024 }
+        }
+
+    /** AIShell3 语音包是否已下载完整 */
+    fun voicePackReady(context: Context): Boolean =
+        File(rootDir(context), "aishell3").let { dir ->
+            File(dir, "model.onnx").length() > 10 * 1024 * 1024 &&
+                File(dir, "speakers.txt").exists()
         }
 
     /** 懒加载并复用引擎；加载失败返回 null（错误原因在 lastError） */
@@ -81,15 +71,15 @@ object NeuralTts {
         val dir = voiceDir(context, voice)
         val model = File(dir, "model.onnx")
         if (!model.exists()) {
-            lastError = "缺少语音模型：${voice.label}"
+            lastError = if (voice.builtIn) "缺少语音模型：${voice.label}" else "语音包未下载，请先在设置里下载"
             return null
         }
         return try {
             val tokens = File(dir, "tokens.txt")
             val lexicon = File(dir, "lexicon.txt")
-            // 中文模型用 FST 规则做文本归一化：数字、日期、电话、多音字，
-            // 不加这几个 fst 会出现"2024 年读成一串数字"的情况
-            val ruleFsts = listOf("date.fst", "number.fst", "phone.fst")
+            // 中文模型靠 lexicon + FST 规则做文本归一化（数字/日期/电话/多音字），
+            // 不需要 espeak-ng-data。AIShell3 多一个 new_heteronym.fst，存在就带上。
+            val ruleFsts = listOf("date.fst", "number.fst", "phone.fst", "new_heteronym.fst")
                 .map { File(dir, it) }
                 .filter { it.exists() }
                 .joinToString(",") { it.absolutePath }
@@ -123,9 +113,14 @@ object NeuralTts {
         }
     }
 
-    /** 预加载两个音色，避免第一句要等模型加载 */
+    /** 预加载内置音色，避免第一句要等模型加载 */
     fun warmUp(context: Context) {
-        Voice.values().forEach { engine(context, it) }
+        Voice.BUILT_IN.forEach { engine(context, it) }
+    }
+
+    /** 语音包下载/删除后调用：卸载对应引擎，下次用时会重新加载新文件 */
+    fun invalidate(model: String) {
+        engines.remove(model)?.let { runCatching { it.release() } }
     }
 
     fun release() {

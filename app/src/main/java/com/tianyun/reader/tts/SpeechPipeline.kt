@@ -22,10 +22,10 @@ class SpeechPipeline {
     private val cache = LinkedHashMap<String, GeneratedAudio>()
     private val lock = Any()
 
-    // 缓存键用 model 而不是 key：同一模型派生出的音色（如超文/超文·低沉）合成结果相同，
-    // 音调差异在播放阶段处理，这样可以共用缓存、少合成一次
+    // 缓存键必须带 model + sid：AIShell3 一个模型有 174 个说话人，
+    // 同一个 sid 才是同一个声音，不同 sid 合成结果不同，不能共用缓存
     private fun key(voice: Voice, text: String, speed: Float) =
-        "${voice.model}|${"%.2f".format(speed)}|$text"
+        "${voice.model}|${voice.sid}|${"%.2f".format(speed)}|$text"
 
     fun cached(voice: Voice, text: String, speed: Float): GeneratedAudio? =
         synchronized(lock) { cache[key(voice, text, speed)] }
@@ -49,7 +49,7 @@ class SpeechPipeline {
         cached(voice, text, speed)?.let { return it }
         val engine = NeuralTts.engine(context, voice) ?: return null
         val audio = try {
-            engine.generate(text, 0, speed)
+            engine.generate(text, voice.sid, speed)
         } catch (e: Throwable) {
             null
         } ?: return null

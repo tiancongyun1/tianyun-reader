@@ -41,6 +41,15 @@ class ReadSettings(context: Context) {
         get() = prefs.getBoolean(KEY_TTS_DIALOGUE, true)
         set(value) = prefs.edit().putBoolean(KEY_TTS_DIALOGUE, value).apply()
 
+    /** 场景背景音：默认关闭，用户主动开 */
+    var ambienceEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AMBIENCE, false)
+        set(value) = prefs.edit().putBoolean(KEY_AMBIENCE, value).apply()
+
+    var ambienceVolume: Float
+        get() = prefs.getFloat(KEY_AMBIENCE_VOL, 0.3f)
+        set(value) = prefs.edit().putFloat(KEY_AMBIENCE_VOL, value.coerceIn(0f, 1f)).apply()
+
     /** 书架视图：0=书脊 1=网格 */
     var shelfViewMode: Int
         get() = prefs.getInt(KEY_SHELF_VIEW, 0)
@@ -92,6 +101,8 @@ class ReadSettings(context: Context) {
         private const val KEY_TTS_SPEED = "tts_speed"
         private const val KEY_TTS_VOICE = "tts_voice"
         private const val KEY_TTS_DIALOGUE = "tts_dialogue"
+        private const val KEY_AMBIENCE = "ambience_enabled"
+        private const val KEY_AMBIENCE_VOL = "ambience_volume"
         private const val KEY_SHELF_VIEW = "shelf_view"
         private const val KEY_SHELF_SORT = "shelf_sort"
         private const val KEY_PROGRESS = "progress_"

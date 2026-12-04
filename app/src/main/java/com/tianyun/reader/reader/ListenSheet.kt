@@ -50,7 +50,8 @@ class ListenSheet(
         // 把上次保存的设置灌进控制器
         TtsController.setSpeed(settings.ttsSpeed)
         TtsController.setDialogueMode(settings.ttsDialogue)
-        Voice.values().firstOrNull { it.key == settings.ttsVoiceKey }?.let { TtsController.setVoice(it) }
+        (Voice.BUILT_IN + libraryVoices(context)).firstOrNull { it.key == settings.ttsVoiceKey }
+            ?.let { TtsController.setVoice(it) }
 
         speedBar.progress = ((settings.ttsSpeed - 0.5f) / 0.1f).toInt().coerceIn(0, 15)
         speedValue.text = String.format("%.1fx", settings.ttsSpeed)
@@ -89,6 +90,42 @@ class ListenSheet(
         view.findViewById<View>(R.id.sleep30).setOnClickListener { TtsController.setSleepTimer(30) }
         view.findViewById<View>(R.id.sleep60).setOnClickListener { TtsController.setSleepTimer(60) }
         view.findViewById<View>(R.id.sleepOff).setOnClickListener { TtsController.setSleepTimer(0) }
+
+        // 场景背景音
+        val ambienceState = view.findViewById<TextView>(R.id.ambienceState)
+        val ambienceBar = view.findViewById<SeekBar>(R.id.ambienceBar)
+        com.tianyun.reader.tts.AmbiencePlayer.install(context)
+        com.tianyun.reader.tts.AmbiencePlayer.setVolume(settings.ambienceVolume)
+        ambienceBar.progress = (settings.ambienceVolume * 100).toInt()
+        fun renderAmbience() {
+            val on = settings.ambienceEnabled
+            com.tianyun.reader.tts.AmbiencePlayer.setEnabled(on)
+            ambienceState.text = if (on) "已开启" else "已关闭"
+            ambienceState.setTextColor(
+                if (on) Color.parseColor("#3E6B5B") else Color.parseColor("#8A7C68")
+            )
+        }
+        renderAmbience()
+        view.findViewById<View>(R.id.ambienceRow).setOnClickListener {
+            settings.ambienceEnabled = !settings.ambienceEnabled
+            renderAmbience()
+        }
+        ambienceBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                val v = progress / 100f
+                settings.ambienceVolume = v
+                com.tianyun.reader.tts.AmbiencePlayer.setVolume(v)
+            }
+            override fun onStartTrackingTouch(bar: SeekBar?) {}
+            override fun onStopTrackingTouch(bar: SeekBar?) {}
+        })
+
+        // 音色库入口：下载 AIShell3 语音包 + 角色映射
+        view.findViewById<View>(R.id.voiceLibraryBtn).setOnClickListener {
+            val intent = android.content.Intent(context, com.tianyun.reader.tts.VoiceLibraryActivity::class.java)
+            context.startActivity(intent)
+        }
 
         TtsController.addListener(this)
 
@@ -129,9 +166,24 @@ class ListenSheet(
         }
     }
 
+    /** 音色库里用户已映射的角色（旁白/对白 + 自定义角色卡），映射成可选 Voice */
+    private fun libraryVoices(ctx: Context): List<Voice> {
+        if (!com.tianyun.reader.tts.NeuralTts.voicePackReady(ctx)) return emptyList()
+        val out = mutableListOf<Voice>()
+        val store = com.tianyun.reader.tts.VoicePackStore
+        val main = store.mainSid(ctx)
+        val dialogue = store.dialogueSid(ctx)
+        if (main >= 0) store.voiceFor(ctx, main)?.copy(label = "旁白")?.let { out.add(it) }
+        if (dialogue >= 0) store.voiceFor(ctx, dialogue)?.copy(label = "对白")?.let { out.add(it) }
+        store.roleSids(ctx).forEach { (name, sid) ->
+            store.voiceFor(ctx, sid)?.copy(label = name)?.let { out.add(it) }
+        }
+        return out.distinctBy { it.sid }
+    }
+
     private fun renderVoices(view: View, selected: Voice) {
         val row = view.findViewById<LinearLayout>(R.id.voiceRow)
-        val voices = Voice.values()
+        val voices = Voice.BUILT_IN + libraryVoices(context)
 
         if (row.childCount != voices.size) {
             row.removeAllViews()
