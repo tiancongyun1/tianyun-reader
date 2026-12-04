@@ -4,9 +4,9 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | `0.6.0-stage5-5`（versionCode 10） |
-| 构建 | GitHub Actions run **47343856284**，结论 success，commit `c1666cf6` |
-| 体积 | **125,691,709 字节 ≈ 119.9 MiB（约 126 MB）**，SHA-256 `7d1a195c…e08890` |
+| 版本 | `0.6.0-stage5-5`（versionCode 11） |
+| 构建 | GitHub Actions run **47344481585**，结论 success，commit `43451d2a` |
+| 体积 | **125,712,272 字节 ≈ 119.9 MiB（约 126 MB）**，SHA-256 `18031fa3…53baf9` |
 | 手机固定直链 | https://github.com/tiancongyun1/tianyun-reader/releases/latest/download/tianyun-reader.apk |
 | 国内加速直链 | https://gh-proxy.com/https://github.com/tiancongyun1/tianyun-reader/releases/latest/download/tianyun-reader.apk |
 | 签名 | 固定证书 `keystore/tianyun.p12`（CN=Tianyun Reader），release/debug 同一把，**此版本起可覆盖升级** |
@@ -35,7 +35,7 @@
 | AI 场景朗读 | ✅ | 端侧模型逐段判打斗/集市/雨夜与对白男女；背景音按段切换、对白按性别换音色；失败如实回退关键词规则 |
 | 音色库 | ✅ | AIShell3 174 说话人按需下载（31MB）；官方年龄/性别/口音标签；筛选+一键分配 |
 | 背景音 | ✅ | 枪战场景 CC0 音效+ducking；无素材场景静音（不放假音效） |
-| 书城 | ✅ | 古登堡公版源；自填 Legado/OPDS；并行多源+缓存+分页；下载魔数+SHA 校验；繁转简 |
+| 书城 | ✅ | 古登堡公版源；自填 Legado/OPDS；并行多源+缓存+分页；下载魔数+SHA 校验；繁转简；简体搜索词自动换繁体再搜 |
 | 漫画 | ✅ | 6 种模式；手势分区；灰度/反色滤镜；PDF |
 | AI 助手 | ✅ | 本地词库秒出生词解释；端侧模型摘要/生僻词/场景分析；全程离线 |
 | 仿真翻页 | ⬜ | 阶段 5：需分页引擎先行 |
