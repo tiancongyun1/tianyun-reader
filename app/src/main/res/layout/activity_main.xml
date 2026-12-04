@@ -32,6 +32,22 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/btnStoreSources"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="源"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:background="@drawable/bg_tool_button"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
+                android:layout_marginEnd="6dp"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/btnSearch"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -100,7 +116,45 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- 搜索行（默认隐藏） -->
+    <!-- 分类栏：书架/书城各自的小说 / 漫画 -->
+    <LinearLayout
+        android:id="@+id/categoryBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:id="@+id/tabNovel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:text="小说"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF" />
+
+        <TextView
+            android:id="@+id/tabComic"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:text="漫画"
+            android:textSize="14sp"
+            android:textColor="#A8B8AC" />
+    </LinearLayout>
+
+    <!-- 搜索行（书架与书城共用，默认隐藏） -->
     <LinearLayout
         android:id="@+id/searchRow"
         android:layout_width="match_parent"
@@ -188,48 +242,117 @@
             android:textSize="14sp" />
     </LinearLayout>
 
-    <!-- 书架区 -->
+    <!-- 内容区：书架 / 书城 -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/shelfList"
+        <!-- 书架 -->
+        <LinearLayout
+            android:id="@+id/shelfPage"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="14dp"
-            android:scrollbars="none" />
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/shelfHint"
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/shelfList"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="14dp"
+                    android:scrollbars="none" />
+
+                <TextView
+                    android:id="@+id/shelfHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="60dp"
+                    android:paddingStart="30dp"
+                    android:paddingEnd="30dp"
+                    android:gravity="center_horizontal"
+                    android:lineSpacingExtra="6dp"
+                    android:text="@string/hint_stage0"
+                    android:textColor="#C8D4C8"
+                    android:textSize="13sp" />
+            </FrameLayout>
+
+            <View
+                android:id="@+id/shelfPlank"
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:background="@drawable/bg_shelf_plank" />
+        </LinearLayout>
+
+        <!-- 书城 -->
+        <LinearLayout
+            android:id="@+id/storePage"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="60dp"
-            android:paddingStart="30dp"
-            android:paddingEnd="30dp"
-            android:gravity="center_horizontal"
-            android:lineSpacingExtra="6dp"
-            android:text="@string/hint_stage0"
-            android:textColor="#C8D4C8"
-            android:textSize="13sp" />
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="gone">
 
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/storeList"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="14dp"
+                    android:scrollbars="none" />
+
+                <TextView
+                    android:id="@+id/storeHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="50dp"
+                    android:paddingStart="30dp"
+                    android:paddingEnd="30dp"
+                    android:gravity="center_horizontal"
+                    android:lineSpacingExtra="8dp"
+                    android:text="搜索书名，从已启用的书源找书。\n内置公版书源可直接下载，第三方源请自己添加。"
+                    android:textColor="#C8D4C8"
+                    android:textSize="13sp" />
+
+                <ProgressBar
+                    android:id="@+id/storeLoading"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/storeStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="20dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="8dp"
+                android:textColor="#D8E0D8"
+                android:textSize="12sp"
+                android:visibility="gone" />
+        </LinearLayout>
     </FrameLayout>
 
-    <!-- 书架木板（只在书脊模式显示） -->
-    <View
-        android:id="@+id/shelfPlank"
-        android:layout_width="match_parent"
-        android:layout_height="10dp"
-        android:background="@drawable/bg_shelf_plank" />
-
-    <!-- 底部分类：小说 / 漫画 -->
+    <!-- 底部主导航：书架 / 书城 -->
     <LinearLayout
-        android:id="@+id/tabBar"
+        android:id="@+id/mainTabBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
@@ -238,30 +361,29 @@
         android:paddingBottom="8dp">
 
         <TextView
-            android:id="@+id/tabNovel"
+            android:id="@+id/mainTabShelf"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
             android:padding="8dp"
             android:lineSpacingExtra="2dp"
-            android:text="📖\n小说"
+            android:text="📚\n书架"
             android:textSize="12sp"
             android:textStyle="bold"
             android:textColor="#FFFFFF" />
 
         <TextView
-            android:id="@+id/tabComic"
+            android:id="@+id/mainTabStore"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
             android:padding="8dp"
             android:lineSpacingExtra="2dp"
-            android:text="🖼\n漫画"
+            android:text="🏬\n书城"
             android:textSize="12sp"
             android:textColor="#A8B8AC" />
-
     </LinearLayout>
 
 </LinearLayout>

@@ -82,7 +82,9 @@
 - 漫画阅读体验（阶段 4）：Mihon / 樱读 / KOReader / 哔哩哔哩漫画 / 系统图库 → ✅ 已登记，见 STAGE4-DESIGN.md §2
 - 存储上限（阶段 4）：Mihon / 樱读 / 微信 → ✅ 已登记，见 STAGE4-DESIGN.md §3
 - 在线段评交互（阶段 4 迭代 2）：待调研
-- 下载源与公版资源（阶段 4 迭代 2）：待调研
+- 下载源与公版资源（阶段 4 迭代 3）：Legado / 樱读 / Mihon / Thorium / Olib / Gutendex / 微信读书 / 起点 → ✅ 已登记，见 STAGE4-ITER3-DESIGN.md §1-2
+- 主页改造（阶段 4 迭代 3）：Mihon / 微信读书 / 起点 → ✅ 已登记，见 STAGE4-ITER3-DESIGN.md §1-3
+- 本地 AI 助手（阶段 6）：樱读 LiteRT-LM / Qwen3.5-0.8B / LFM2.5-1.2B / Urja Labs 实测 → ✅ 已调研，模型定 Qwen3.5-0.8B，实现待阶段 6
 - 分页引擎与仿真翻页（阶段 5）：待调研
 
 ---

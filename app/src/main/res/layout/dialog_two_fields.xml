@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <EditText
+        android:id="@+id/fieldName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="书源名称"
+        android:inputType="text"
+        android:maxLines="1"
+        android:textColor="#2B2620"
+        android:textSize="15sp" />
+
+    <EditText
+        android:id="@+id/fieldUrl"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="OPDS 地址（https://…）"
+        android:inputType="textUri"
+        android:maxLines="1"
+        android:textColor="#2B2620"
+        android:textSize="15sp" />
+</LinearLayout>

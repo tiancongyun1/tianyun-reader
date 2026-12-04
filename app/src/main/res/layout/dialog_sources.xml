@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <ListView
+        android:id="@+id/sourceList"
+        android:layout_width="match_parent"
+        android:layout_height="260dp"
+        android:divider="#E0D8C8"
+        android:dividerHeight="1dp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="点条目：启用/停用 · 调优先级 · 删除。内置公版源不可删。"
+        android:textColor="#6A6256"
+        android:textSize="12sp" />
+</LinearLayout>
