@@ -60,6 +60,8 @@ dependencies {
     implementation("org.jsoup:jsoup:1.17.2")
     // 音色库：解压 AIShell3 语音包（tar.bz2），纯 Java
     implementation("org.apache.commons:commons-compress:1.26.2")
+    // 端侧 LLM：Qwen3-1.7B INT4（模型不进 APK，按需下载）
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.1")
 
     // 本地没有这个 jar 时跳过，避免本机（无 CI 下载步骤）配置阶段就失败
     val sherpaJar = file("libs/sherpa-onnx.jar")

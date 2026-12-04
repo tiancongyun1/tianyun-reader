@@ -107,6 +107,7 @@ class ReaderActivity : AppCompatActivity() {
         findViewById<View>(R.id.navCatalog).setOnClickListener { showCatalog() }
         findViewById<View>(R.id.navProgress).setOnClickListener { showProgress() }
         findViewById<View>(R.id.navListen).setOnClickListener { showListen() }
+        findViewById<View>(R.id.navAi).setOnClickListener { AiSheet(this, chapterText()).show() }
         findViewById<View>(R.id.navSettings).setOnClickListener { showSettings() }
 
         loadBook(book)
@@ -143,7 +144,11 @@ class ReaderActivity : AppCompatActivity() {
             paragraphs = paragraphs,
             counts = store.counts(bookId),
             onBubbleClick = { index -> showComments(index) },
-            onTextClick = { toggleChrome() }
+            onTextClick = { toggleChrome() },
+            onExplainClick = { text ->
+                val found = com.tianyun.reader.llm.LocalDictionary.findWord(text)
+                AiSheet(this, chapterText(), found?.first ?: "").show()
+            }
         )
         adapter = newAdapter
         recyclerView.adapter = newAdapter
@@ -199,7 +204,19 @@ class ReaderActivity : AppCompatActivity() {
         return ((last + 1) * 100 / paragraphs.size).coerceIn(0, 100)
     }
 
-    // ---------- 底部工具栏四个入口 ----------
+    /** 当前章节正文（有章节用章节区间，没有就取全文前 2 万字符），供摘要使用 */
+    private fun chapterText(): String {
+        if (paragraphs.isEmpty()) return ""
+        val index = if (chapters.isEmpty()) -1 else Chapters.indexOf(chapters, currentPosition())
+        val (start, end) = if (index in chapters.indices) {
+            val s = chapters[index].start.coerceIn(0, paragraphs.lastIndex)
+            val e = if (index + 1 < chapters.size) chapters[index + 1].start else paragraphs.size
+            s to e.coerceIn(s + 1, paragraphs.size)
+        } else 0 to paragraphs.size.coerceAtMost(2000)
+        return paragraphs.subList(start, end).joinToString("\n")
+    }
+
+    // ---------- 底部工具栏五个入口 ----------
 
     private fun showCatalog() {
         if (chapters.isEmpty()) {

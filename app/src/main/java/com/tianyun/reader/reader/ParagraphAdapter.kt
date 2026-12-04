@@ -1,5 +1,6 @@
 package com.tianyun.reader.reader
 
+import android.app.AlertDialog
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
@@ -14,7 +15,8 @@ class ParagraphAdapter(
     private val paragraphs: List<String>,
     private var counts: Map<Int, Int>,
     private val onBubbleClick: (Int) -> Unit,
-    private val onTextClick: () -> Unit = {}
+    private val onTextClick: () -> Unit = {},
+    private val onExplainClick: (String) -> Unit = {}
 ) : RecyclerView.Adapter<ParagraphAdapter.ViewHolder>() {
 
     private var textSize = 16f
@@ -73,8 +75,13 @@ class ParagraphAdapter(
         holder.bubble.setOnClickListener { onBubbleClick(position) }
         // 单击正文 = 唤出/收起顶栏与底部工具栏（微信读书、番茄小说都是这个交互）
         holder.text.setOnClickListener { onTextClick() }
+        // 长按给两个明确入口：段评 或 解释这段文字里的生词（不偷偷替换原功能）
         holder.text.setOnLongClickListener {
-            onBubbleClick(position)
+            AlertDialog.Builder(it.context)
+                .setItems(arrayOf("写段评", "解释生词")) { _, which ->
+                    if (which == 0) onBubbleClick(position) else onExplainClick(paragraphs[position])
+                }
+                .show()
             true
         }
     }

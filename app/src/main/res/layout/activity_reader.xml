@@ -143,6 +143,18 @@
             android:textColor="#5A4A32" />
 
         <TextView
+            android:id="@+id/navAi"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="6dp"
+            android:lineSpacingExtra="2dp"
+            android:text="✦\nAI"
+            android:textSize="12sp"
+            android:textColor="#5A4A32" />
+
+        <TextView
             android:id="@+id/navSettings"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
