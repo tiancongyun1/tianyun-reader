@@ -5,8 +5,8 @@
 | 项 | 值 |
 |---|---|
 | 版本 | `0.6.1-stage5-5b`（versionCode 12） |
-| 构建 | GitHub Actions run **47344481585**，结论 success，commit `43451d2a` |
-| 体积 | **125,712,272 字节 ≈ 119.9 MiB（约 126 MB）**，SHA-256 `18031fa3…53baf9` |
+| 构建 | GitHub Actions run **47353441891**，结论 success，commit `a21ca6ad` |
+| 体积 | **125,712,880 字节 ≈ 119.9 MiB（约 126 MB）**，SHA-256 `9af53e85…0867d` |
 | 手机固定直链 | https://github.com/tiancongyun1/tianyun-reader/releases/latest/download/tianyun-reader.apk |
 | 国内加速直链 | https://gh-proxy.com/https://github.com/tiancongyun1/tianyun-reader/releases/latest/download/tianyun-reader.apk |
 | 签名 | 固定证书 `keystore/tianyun.p12`（CN=Tianyun Reader），release/debug 同一把，**此版本起可覆盖升级** |
