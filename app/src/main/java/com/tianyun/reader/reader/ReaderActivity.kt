@@ -27,6 +27,8 @@ class ReaderActivity : AppCompatActivity() {
     private var bookId = ""
     private var paragraphs: List<String> = emptyList()
     private var bookTitle = ""
+    /** 进度恢复完成前不允许回写，否则会把上次的位置覆盖成 0 */
+    private var progressRestored = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +43,7 @@ class ReaderActivity : AppCompatActivity() {
         store = CommentStore(this)
         settings = ReadSettings(this)
         tts = TtsEngine(this) { }
+        tts.init()   // 必须显式初始化，否则引擎实例为 null，点播放没有任何声音
 
         // EPUB 走 BookParser，TXT 复用（BookParser 内部会分流）
         val result = BookParser.parse(book, cacheDir)
@@ -56,7 +59,7 @@ class ReaderActivity : AppCompatActivity() {
             onBubbleClick = { index -> showComments(index) }
         )
 
-        findViewById<RecyclerView>(R.id.paragraphList).apply {
+        val recyclerView = findViewById<RecyclerView>(R.id.paragraphList).apply {
             layoutManager = LinearLayoutManager(this@ReaderActivity)
             this.adapter = this@ReaderActivity.adapter
         }
@@ -66,10 +69,14 @@ class ReaderActivity : AppCompatActivity() {
 
         applySettings()
 
-        // 恢复上次阅读进度
-        val saved = settings.progress(bookId)
-        if (saved > 0 && saved < paragraphs.size) {
-            findViewById<RecyclerView>(R.id.paragraphList).scrollToPosition(saved)
+        // 恢复上次阅读进度：必须等布局完成后再定位，否则会跳到错误位置
+        val saved = settings.progress(bookId).coerceIn(0, paragraphs.size - 1)
+        recyclerView.post {
+            if (saved > 0) {
+                (recyclerView.layoutManager as? LinearLayoutManager)
+                    ?.scrollToPositionWithOffset(saved, 0)
+            }
+            progressRestored = true
         }
     }
 
@@ -111,11 +118,14 @@ class ReaderActivity : AppCompatActivity() {
         ListenSheet(this, tts, paragraphs, settings, from).show()
     }
 
-    /** 记录阅读进度：滚动停止时保存当前段落 */
+    /** 记录阅读进度：只有恢复完成后才回写，避免把旧位置覆盖成 0 */
     override fun onStop() {
         super.onStop()
+        if (!progressRestored) return
         val lm = findViewById<RecyclerView>(R.id.paragraphList).layoutManager as? LinearLayoutManager
-        lm?.findFirstVisibleItemPosition()?.let { if (it >= 0) settings.saveProgress(bookId, it) }
+        lm?.findFirstVisibleItemPosition()?.let { pos ->
+            if (pos >= 0 && pos < paragraphs.size) settings.saveProgress(bookId, pos)
+        }
     }
 
     companion object {

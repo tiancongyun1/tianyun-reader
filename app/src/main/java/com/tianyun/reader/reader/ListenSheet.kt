@@ -34,6 +34,8 @@ class ListenSheet(
         engine.setOnState { msg ->
             status.post { status.text = msg }
         }
+        // 面板打开时先显示真实诊断（引擎初始化是异步的，这里拿到的是当前最新状态）
+        status.text = engine.diagnose()
 
         // 语速：progress 5 = 1.0x，范围 0.5x ~ 2.0x
         speedBar.progress = ((settings.ttsSpeed - 0.5f) / 0.1f).toInt().coerceIn(0, 15)
@@ -54,7 +56,7 @@ class ListenSheet(
         val voices = engine.voices()
         if (voices.isEmpty()) {
             voiceRow.addView(TextView(context).apply {
-                text = "未检测到可用音色，使用系统默认"
+                text = "使用系统默认音色（若无声请点下方设置）"
                 textSize = 13f
                 setTextColor(Color.parseColor("#8A7C68"))
             })
@@ -83,12 +85,13 @@ class ListenSheet(
                 engine.pause()
                 play.text = "继续"
             } else {
-                engine.start(paragraphs, fromIndex)
-                play.text = "暂停"
+                val started = engine.start(paragraphs, fromIndex)
+                if (started) play.text = "暂停"
             }
         }
         view.findViewById<View>(R.id.ttsPrev).setOnClickListener { engine.prev() }
         view.findViewById<View>(R.id.ttsNext).setOnClickListener { engine.next() }
+        view.findViewById<View>(R.id.ttsSettings).setOnClickListener { engine.openSystemSettings() }
 
         setOnDismissListener { engine.stop() }
     }

@@ -122,6 +122,18 @@
             android:orientation="vertical"
             android:paddingTop="6dp" />
 
+        <TextView
+            android:id="@+id/ttsSettings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="没声音？打开系统语音设置"
+            android:textSize="13sp"
+            android:textColor="#3E6B5B"
+            android:padding="14dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_input" />
+
     </LinearLayout>
 
 </ScrollView>
