@@ -18,11 +18,11 @@
         android:textColor="#2E4A36"
         android:paddingBottom="10dp" />
 
-    <!-- 内容少时弹窗紧凑，最多约一屏的三分之一，不挡正文 -->
+    <!-- 内容少时弹窗紧凑；评论多了在代码里限制最大高度，避免把正文全遮住 -->
     <ScrollView
+        android:id="@+id/commentScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:maxHeight="220dp"
         android:scrollbars="vertical">
 
         <LinearLayout
@@ -51,6 +51,7 @@
             android:textSize="16sp"
             android:minHeight="46dp"
             android:maxLines="3"
+            android:maxLength="500"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:paddingTop="10dp"

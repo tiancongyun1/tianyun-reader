@@ -31,8 +31,18 @@ class ListenSheet(
         val speedValue = view.findViewById<TextView>(R.id.speedValue)
         val voiceRow = view.findViewById<LinearLayout>(R.id.voiceRow)
 
+        var started = engine.isPlaying()
+
         engine.setOnState { msg ->
-            status.post { status.text = msg }
+            status.post {
+                status.text = msg
+                // 状态栏和按钮文案保持一致：读完/暂停后不要还显示"暂停"
+                play.text = when {
+                    engine.isPlaying() -> "暂停"
+                    started -> "继续"
+                    else -> "开始播放"
+                }
+            }
         }
         // 面板打开时先显示真实诊断（引擎初始化是异步的，这里拿到的是当前最新状态）
         status.text = engine.diagnose()
@@ -83,10 +93,14 @@ class ListenSheet(
         play.setOnClickListener {
             if (engine.isPlaying()) {
                 engine.pause()
-                play.text = "继续"
             } else {
-                val started = engine.start(paragraphs, fromIndex)
-                if (started) play.text = "暂停"
+                val ok = if (started) {
+                    engine.resume()
+                    true
+                } else {
+                    engine.start(paragraphs, fromIndex)
+                }
+                if (ok) started = true
             }
         }
         view.findViewById<View>(R.id.ttsPrev).setOnClickListener { engine.prev() }

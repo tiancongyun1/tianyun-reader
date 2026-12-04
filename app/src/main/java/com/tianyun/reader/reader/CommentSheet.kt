@@ -3,10 +3,13 @@ package com.tianyun.reader.reader
 import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.tianyun.reader.R
 import com.tianyun.reader.data.CommentStore
@@ -23,16 +26,35 @@ class CommentSheet(
     private val onChanged: () -> Unit
 ) : BottomSheetDialog(context) {
 
+    private var refreshList: (() -> Unit)? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val view = LayoutInflater.from(context).inflate(R.layout.sheet_comments, null)
         setContentView(view)
 
         val listBox = view.findViewById<LinearLayout>(R.id.commentList)
+        val scroll = view.findViewById<ScrollView>(R.id.commentScroll)
         val input = view.findViewById<EditText>(R.id.commentInput)
         val send = view.findViewById<TextView>(R.id.commentSend)
         // 强制深色文字，避免系统深色主题把输入文字变白导致看不清
         input.setTextColor(0xFF2B2620.toInt())
+
+        val maxListHeight = (resources.displayMetrics.heightPixels * 0.34f).toInt()
+
+        /** 评论少时按内容收缩，多了才限制高度，别把正文整片盖住 */
+        fun fitListHeight() {
+            val lp = scroll.layoutParams
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            scroll.layoutParams = lp
+            scroll.post {
+                if (scroll.height > maxListHeight) {
+                    val capped = scroll.layoutParams
+                    capped.height = maxListHeight
+                    scroll.layoutParams = capped
+                }
+            }
+        }
 
         fun refresh() {
             listBox.removeAllViews()
@@ -51,12 +73,33 @@ class CommentSheet(
                         textSize = 15f
                         setTextColor(0xFF332C22.toInt())
                         setPadding(0, 18, 0, 18)
+                        setOnLongClickListener {
+                            AlertDialog.Builder(context)
+                                .setMessage("删除这条段评？")
+                                .setNegativeButton("取消", null)
+                                .setPositiveButton("删除") { _, _ ->
+                                    store.remove(bookId, c.id)
+                                    onChanged()
+                                    refreshList?.invoke()
+                                }
+                                .show()
+                            true
+                        }
                     })
                 }
+                listBox.addView(TextView(context).apply {
+                    text = "长按评论可删除"
+                    textSize = 11f
+                    setTextColor(0xFF9C8F7B.toInt())
+                    setPadding(0, 6, 0, 2)
+                })
             }
+            fitListHeight()
         }
 
+        refreshList = { refresh() }
         refresh()
+
         send.setOnClickListener {
             val text = input.text.toString().trim()
             if (text.isEmpty()) {

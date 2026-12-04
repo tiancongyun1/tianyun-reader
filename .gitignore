@@ -15,3 +15,9 @@ captures/
 # 本地备份与备忘（不入库）
 对话备份/
 项目备忘.md
+
+# API 密钥等本地配置（绝不入库）
+.env
+.env.*
+!.env.example
+

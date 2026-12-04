@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">天云书房</string>
     <string name="subtitle_stage0">本地优先 · 无广告 · 无账号 · 阶段 2</string>
-    <string name="hint_stage0">点右上角「＋导入」添加 TXT / EPUB / CBZ，点书脊开始阅读。\n长按段落写段评，右上角可调字号字体、听书；进度自动记忆。</string>
+    <string name="hint_stage0">点右上角「＋导入」添加 TXT / EPUB / CBZ，点书脊开始阅读。\n长按段落写段评，长按书脊可删书；右上角可调字号字体、听书，进度自动记忆。</string>
 </resources>

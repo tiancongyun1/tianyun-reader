@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.TianyunReader" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <!--
+        强制浅色主题：之前用 DayNight，系统开深色模式时 Material 组件会切深色底，
+        而我们的界面颜色都是自己写死的浅色，结果就是输入框白字写白底看不见。
+        阅读器的夜间模式是自己实现的（阅读设置里切换），不依赖系统深色模式。
+    -->
+    <style name="Theme.TianyunReader" parent="Theme.MaterialComponents.Light.NoActionBar">
         <item name="android:statusBarColor">#2E4A36</item>
         <item name="android:navigationBarColor">#2E4A36</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>

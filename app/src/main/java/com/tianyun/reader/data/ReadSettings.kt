@@ -36,6 +36,9 @@ class ReadSettings(context: Context) {
 
     fun progress(bookId: String): Int = prefs.getInt("$KEY_PROGRESS$bookId", 0)
 
+    /** 删书时一并清掉进度，否则同名新书会"继承"旧进度 */
+    fun clearProgress(bookId: String) = prefs.edit().remove("$KEY_PROGRESS$bookId").apply()
+
     companion object {
         private const val KEY_TEXT_SIZE = "text_size"
         private const val KEY_LINE_SPACING = "line_spacing"
@@ -46,6 +49,12 @@ class ReadSettings(context: Context) {
 
         val THEME_BG = intArrayOf(0xFFF5EFE0.toInt(), 0xFFE3EDE0.toInt(), 0xFFF0E2C8.toInt(), 0xFF22201E.toInt())
         val THEME_TEXT = intArrayOf(0xFF2B2620.toInt(), 0xFF25301F.toInt(), 0xFF3A2C1A.toInt(), 0xFFD8D0C4.toInt())
+        /** 顶栏背景：和正文同色系但略深，夜间模式必须跟着变暗，否则一片亮条很刺眼 */
+        val THEME_HEADER = intArrayOf(0xFFE8DCC4.toInt(), 0xFFD4E3D0.toInt(), 0xFFE4D2AE.toInt(), 0xFF2E2B28.toInt())
+        val THEME_HEADER_TEXT = intArrayOf(0xFF6B5334.toInt(), 0xFF3C5138.toInt(), 0xFF6B5334.toInt(), 0xFFB8AFA0.toInt())
+        /** 段评气泡配色：夜间模式必须换深色底 + 浅色字，否则白底字看不见 */
+        val THEME_BUBBLE_BG = intArrayOf(0xFFEDE2CC.toInt(), 0xFFDCE7D8.toInt(), 0xFFE6D6B6.toInt(), 0xFF39352F.toInt())
+        val THEME_BUBBLE_TEXT = intArrayOf(0xFF8C6A3F.toInt(), 0xFF4A6B45.toInt(), 0xFF8C6A3F.toInt(), 0xFFC4B49A.toInt())
         val THEME_NAME = arrayOf("纸张", "护眼", "羊皮", "夜间")
         val FONT_NAME = arrayOf("系统", "霞鹜文楷")
     }

@@ -4,16 +4,18 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
+    android:fitsSystemWindows="true"
     android:background="#F5EFE0">
 
     <LinearLayout
+        android:id="@+id/readerHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
-        android:paddingTop="44dp"
+        android:paddingTop="10dp"
         android:paddingBottom="10dp"
         android:background="#E8DCC4">
 
@@ -98,6 +100,17 @@
             android:layout_height="match_parent"
             android:layout_gravity="end"
             android:background="@drawable/bg_page_edge" />
+
+        <!-- 大文件解析中（EPUB/长文本），避免白屏让人以为卡死 -->
+        <TextView
+            android:id="@+id/readingLoading"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="正在打开…"
+            android:textSize="15sp"
+            android:textColor="#8A7C68"
+            android:visibility="gone" />
 
     </FrameLayout>
 

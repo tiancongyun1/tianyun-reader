@@ -73,6 +73,24 @@ class CommentStore(context: Context) {
         return result
     }
 
+    /** 删除一条段评 */
+    fun remove(bookId: String, id: Long) {
+        val arr = arrayFor(bookId)
+        val kept = JSONArray()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            if (o.optLong("id") != id) kept.put(o)
+        }
+        root.put(bookId, kept)
+        save()
+    }
+
+    /** 删书时清掉这本书的全部段评 */
+    fun clear(bookId: String) {
+        root.remove(bookId)
+        save()
+    }
+
     /** 返回每段的评论数，用于渲染气泡 */
     fun counts(bookId: String): Map<Int, Int> {
         val arr = arrayFor(bookId)

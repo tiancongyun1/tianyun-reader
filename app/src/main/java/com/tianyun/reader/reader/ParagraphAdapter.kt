@@ -1,6 +1,7 @@
 package com.tianyun.reader.reader
 
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -18,7 +19,8 @@ class ParagraphAdapter(
     private var textSize = 16f
     private var lineSpacing = 4
     private var textColor = 0xFF2B2620.toInt()
-    private var bubbleBg = 0xFFF5EFE0.toInt()
+    private var bubbleBg = 0xFFEDE2CC.toInt()
+    private var bubbleTextColor = 0xFF8C6A3F.toInt()
     private var typeface: Typeface? = null
 
     fun updateCounts(newCounts: Map<Int, Int>) {
@@ -26,11 +28,19 @@ class ParagraphAdapter(
         notifyDataSetChanged()
     }
 
-    fun applyStyle(size: Float, spacing: Int, color: Int, bubbleBackground: Int, tf: Typeface?) {
+    fun applyStyle(
+        size: Float,
+        spacing: Int,
+        color: Int,
+        bubbleBackground: Int,
+        bubbleText: Int,
+        tf: Typeface?
+    ) {
         textSize = size
         lineSpacing = spacing
         textColor = color
         bubbleBg = bubbleBackground
+        bubbleTextColor = bubbleText
         typeface = tf
         notifyDataSetChanged()
     }
@@ -51,10 +61,14 @@ class ParagraphAdapter(
         holder.text.textSize = textSize
         holder.text.setLineSpacing(lineSpacing.toFloat(), 1f)
         holder.text.setTextColor(textColor)
-        if (typeface != null) holder.text.typeface = typeface
+        // 必须显式回落，否则从「霞鹜文楷」切回「系统」时，复用的条目还留着旧字体
+        holder.text.typeface = typeface ?: Typeface.DEFAULT
+
         val count = counts[position] ?: 0
         holder.bubble.text = if (count > 0) "评 $count" else "＋评"
-        holder.bubble.setBackgroundColor(bubbleBg)
+        holder.bubble.setTextColor(if (count > 0) bubbleTextColor else withAlpha(bubbleTextColor, 0.55f))
+        // 用代码画圆角气泡：直接 setBackgroundColor 会把圆角和描边一起抹掉，变成方块
+        holder.bubble.background = roundedBubble(holder, bubbleBg)
         holder.bubble.setOnClickListener { onBubbleClick(position) }
         holder.text.setOnLongClickListener {
             onBubbleClick(position)
@@ -63,4 +77,18 @@ class ParagraphAdapter(
     }
 
     override fun getItemCount(): Int = paragraphs.size
+
+    private fun roundedBubble(holder: ViewHolder, color: Int): GradientDrawable {
+        val density = holder.itemView.resources.displayMetrics.density
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 12f * density
+            setColor(color)
+        }
+    }
+
+    private fun withAlpha(color: Int, alpha: Float): Int {
+        val a = (alpha * 255).toInt().coerceIn(0, 255)
+        return (color and 0x00FFFFFF) or (a shl 24)
+    }
 }

@@ -11,8 +11,8 @@ android {
         applicationId = "com.tianyun.reader"
         minSdk = 26          // Android 8.0
         targetSdk = 35       // 阶段 5 再升 36 并回归验证
-        versionCode = 1
-        versionName = "0.0.1-stage0"
+        versionCode = 3
+        versionName = "0.2.1-stage2"
         resourceConfigurations += listOf("zh", "en")
     }
 

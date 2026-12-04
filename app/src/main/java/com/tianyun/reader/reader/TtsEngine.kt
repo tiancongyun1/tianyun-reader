@@ -161,12 +161,27 @@ class TtsEngine(
         }
     }
 
+    /** 上一段/下一段：暂停状态下点也应该直接读出来，而不是毫无反应 */
     fun next() {
-        if (current < paragraphs.size - 1) { current++; speakCurrent() }
+        if (paragraphs.isEmpty()) return
+        if (current < paragraphs.size - 1) {
+            current++
+            playing = true
+            speakCurrent()
+        } else {
+            onState("已经是最后一段了")
+        }
     }
 
     fun prev() {
-        if (current > 0) { current--; speakCurrent() }
+        if (paragraphs.isEmpty()) return
+        if (current > 0) {
+            current--
+            playing = true
+            speakCurrent()
+        } else {
+            onState("已经是第一段了")
+        }
     }
 
     fun pause() {
