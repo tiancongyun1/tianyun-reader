@@ -12,6 +12,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # 只改文档时在提交信息里写 [skip ci]，不必每次打一份新包、发一个重复 Release
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
 
     steps:
       - name: 拉取代码
