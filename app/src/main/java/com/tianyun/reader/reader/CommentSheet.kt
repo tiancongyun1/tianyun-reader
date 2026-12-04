@@ -40,7 +40,7 @@ class CommentSheet(
         // 强制深色文字，避免系统深色主题把输入文字变白导致看不清
         input.setTextColor(0xFF2B2620.toInt())
 
-        val maxListHeight = (resources.displayMetrics.heightPixels * 0.34f).toInt()
+        val maxListHeight = (context.resources.displayMetrics.heightPixels * 0.34f).toInt()
 
         /** 评论少时按内容收缩，多了才限制高度，别把正文整片盖住 */
         fun fitListHeight() {
