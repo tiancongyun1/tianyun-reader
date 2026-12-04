@@ -146,12 +146,14 @@ class ComicActivity : AppCompatActivity() {
                 holder.image.setImageBitmap(cached)
                 return
             }
-            pool.execute {
-                val bitmap = decodeSampled(key, targetW, targetH)
-                if (bitmap != null) cache.put(key, bitmap)
-                main.post {
-                    if (holder.image.tag == key && bitmap != null && !bitmap.isRecycled) {
-                        holder.image.setImageBitmap(bitmap)
+            runCatching {
+                pool.execute {
+                    val bitmap = decodeSampled(key, targetW, targetH)
+                    if (bitmap != null) cache.put(key, bitmap)
+                    main.post {
+                        if (holder.image.tag == key && bitmap != null && !bitmap.isRecycled) {
+                            holder.image.setImageBitmap(bitmap)
+                        }
                     }
                 }
             }

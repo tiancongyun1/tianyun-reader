@@ -161,17 +161,24 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val saved = try {
-            repo.import(this, uri, name)
-        } catch (e: Exception) {
-            null
-        }
-        Toast.makeText(
-            this,
-            if (saved != null) "已导入《${saved.nameWithoutExtension}》" else "导入失败，请换一本书试试",
-            Toast.LENGTH_SHORT
-        ).show()
-        renderShelf()
+        // 复制大文件可能要好几秒，放后台做，别让界面卡住
+        Toast.makeText(this, "正在导入…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val saved = try {
+                repo.import(this, uri, name)
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                Toast.makeText(
+                    this,
+                    if (saved != null) "已导入《${saved.nameWithoutExtension}》" else "导入失败，请换一本书试试",
+                    Toast.LENGTH_SHORT
+                ).show()
+                renderShelf()
+            }
+        }.start()
     }
 
     private fun displayName(uri: Uri): String? {
