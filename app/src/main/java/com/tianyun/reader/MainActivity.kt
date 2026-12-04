@@ -348,7 +348,19 @@ class MainActivity : AppCompatActivity() {
 
         io.execute {
             // 第 1 页一到就先铺上去，不能等第 2 页——那样等于把首屏又拖慢一个来回
-            val outcome = aggregator.search(q, comic, 1)
+            var outcome = aggregator.search(q, comic, 1)
+            var usedQuery = q
+            // 繁体库里搜不到时，把「西游记」换成「西遊記」再搜一次（只在空结果时才多花一次请求）
+            if (outcome.books.isEmpty() && q.isNotEmpty()) {
+                val traditional = HanziConv.toTraditional(this, q)
+                if (traditional != q) {
+                    val retry = aggregator.search(traditional, comic, 1)
+                    if (retry.books.isNotEmpty()) {
+                        outcome = retry
+                        usedQuery = traditional
+                    }
+                }
+            }
             runOnUiThread {
                 if (token != storeToken || isFinishing || isDestroyed || !inStore) return@runOnUiThread
                 storeLoading.visibility = View.GONE
@@ -367,7 +379,7 @@ class MainActivity : AppCompatActivity() {
 
             // 第 1 页满页时，再在后台取第 2 页追加，用户往下滑就有新书
             if (outcome.books.size < 20) return@execute
-            val page2 = runCatching { aggregator.search(q, comic, 2) }.getOrNull() ?: return@execute
+            val page2 = runCatching { aggregator.search(usedQuery, comic, 2) }.getOrNull() ?: return@execute
             if (page2.books.isEmpty()) return@execute
             storeCache.save(q, comic, 2, page2.books)
             runOnUiThread {
