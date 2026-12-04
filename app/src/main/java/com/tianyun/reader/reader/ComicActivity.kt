@@ -266,11 +266,17 @@ class ComicActivity : AppCompatActivity() {
 
     // ---------- 适配器 ----------
 
+    /** 页面 ViewHolder：单页/条漫只有 image，双页模式再用 image2 */
+    private class ComicVH(view: View) : RecyclerView.ViewHolder(view) {
+        val image: ImageView = view.findViewById(R.id.comicPage)
+        val image2: ImageView? = view.findViewById(R.id.comicPage2)
+    }
+
     private inner class ComicAdapter(
         private val provider: PageProvider,
         private val mode: Int,
         filterIndex: Int
-    ) : RecyclerView.Adapter<ComicAdapter.VH>() {
+    ) : RecyclerView.Adapter<ComicVH>() {
 
         private val pool = Executors.newFixedThreadPool(2)
         private val cache = object : LruCache<Int, Bitmap>((Runtime.getRuntime().maxMemory() / 5).toInt()) {
@@ -280,11 +286,6 @@ class ComicActivity : AppCompatActivity() {
         private val targetW = resources.displayMetrics.widthPixels
         private val targetH = resources.displayMetrics.heightPixels
         private val double = mode == MODE_DOUBLE || mode == MODE_DOUBLE_RTL
-
-        class VH(view: View) : RecyclerView.ViewHolder(view) {
-            val image: ImageView = view.findViewById(R.id.comicPage)
-            val image2: ImageView? = view.findViewById(R.id.comicPage2)
-        }
 
         fun setFilter(index: Int) {
             filterObj = colorFilterFor(index)
@@ -296,7 +297,7 @@ class ComicActivity : AppCompatActivity() {
             else -> TYPE_PAGE
         }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ComicVH {
             val layout = when (viewType) {
                 TYPE_WEBTOON -> R.layout.item_comic_webtoon
                 TYPE_DOUBLE -> R.layout.item_comic_double
@@ -319,12 +320,12 @@ class ComicActivity : AppCompatActivity() {
                 }
                 false
             }
-            return VH(view)
+            return ComicVH(view)
         }
 
         override fun getItemCount(): Int = if (double) (provider.count + 1) / 2 else provider.count
 
-        override fun onBindViewHolder(holder: VH, position: Int) {
+        override fun onBindViewHolder(holder: ComicVH, position: Int) {
             if (double) {
                 val a = position * 2
                 val b = a + 1
