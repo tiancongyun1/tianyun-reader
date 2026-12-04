@@ -192,3 +192,54 @@
 - [ ] 点「一键智能分配」，旁白为成年女声、对白为青年男声（可试听确认）
 - [ ] 角色行显示「建议：少女/师妹」等建议名，且说明需试听确认
 
+---
+
+## 6. 迭代 4b：离线 AI 阅读助手（12-04 落地）
+
+### 6.1 技术校正（推翻前几轮估算，以官方实测为准）
+
+| 先前说法 | 实测结论 | 依据 |
+|---|---|---|
+| Kotlin 升 2.2.21 即可 | **必须 2.4.0** | LiteRT-LM ≥0.17 的 metadata 是 2.4.0；0.16.1 虽只要 2.2，但**跑不了 Qwen3-1.7B 模型** |
+| 模型 1.63GB / 1.75GB | **INT4 版 932MB**（977,184,032 字节） | HF LiteRT 官方 LFS 元数据，SHA-256 `2a72330b…c5de8` |
+| Qwen3-1.7B 任何 LiteRT 版本都能跑 | **需 LiteRT-LM ≥0.18.0** | 模型 README：wi4b32 在 0.18.0 实测；GPU 路径要 0.19+（我们只用 CPU） |
+| 升 Kotlin 要连带升 Gradle/AGP | **不用** | Kotlin 2.4 官方兼容表：Gradle 7.6.3–9.5.0 / AGP 8.5.2+；现有 8.9 + 8.7.3 在范围内 |
+| 端侧推理"很快" | **CPU 实测 5-7 字/秒，首字 2.8-4.3 秒，峰值内存 2.5-3.2GB** | 官方 Galaxy S26 / Pixel 8a 实测表 |
+
+**选型定稿**：Kotlin 2.4.0 + LiteRT-LM 0.18.1 + `Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm`（INT4，932MB，CPU）。
+未选 INT8 版（1674MB）的原因：INT4 体积更小、CPU 反而更快、内存更低；INT8 只在 GPU 路径有优势，而 GPU 要 0.19+ 且需额外 native library。
+
+### 6.2 案例调研（≥3 开源 + ≥2 主流平台）
+
+| 案例 | 学到的点 | 吸收情况 |
+|---|---|---|
+| LiteRT-LM 官方 Kotlin API 文档 | Engine/EngineConfig/ConversationConfig/sendMessage 精确用法；ThinkingConfig 可关思考链 | ✅ 全部吸收，且关掉 thinking（否则答案混入推理过程） |
+| Google AI Edge Gallery | 模型不进 APK、按需下载、模型管理器 | ✅ 吸收：显式下载入口 + 进度 + 取消 + 校验 + 可删 |
+| 樱读 LiteRT-LM 集成 | 模型按需下载、云端可选用 | ⚠️ 吸收离线部分；**不吸收云端接口**（用户要隐私绝对本地，且这会破坏断网可用） |
+| Qwen3-1.7B 官方模型卡 | INT4/INT8 体积、CPU/GPU 速度、内存峰值实测 | ✅ 吸收：选 INT4、明示性能与内存风险 |
+| 微信读书 / 起点 | 长按生词解释、章末摘要 | ✅ 吸收：长按给「写段评/解释生词」两个入口，不替换原功能 |
+
+**不吸收**：用大模型做角色识别。理由延续阶段 3：引号对白规则已覆盖大多数情况，0.6B~1.7B 端侧推理几秒到几十秒，TTS 切音色等不起，且会认错。
+
+### 6.3 实现要点
+
+- `LlmModelStore.kt`：模型下载 932MB → 精确字节数 + SHA-256 校验 → 私有目录；可取消、失败给原因
+- `LlmEngine.kt`：`Backend.CPU()`、`maxNumTokens=2048`、`ThinkingConfig(enableThinking=false)`、`maxOutputToken` 限制；每次问答新建 Conversation 防串章
+- `LocalDictionary.kt`：约 200 条古文/常用生僻词人工词库，命中秒出零幻觉
+- `LlmAssistant.kt`：词库优先 → 未命中才走模型；结果分别标「本地词库」/「AI 生成，仅供参考」
+- `AiSheet.kt`：底部面板（下载/删除模型、内存预警、词解释、章节摘要）
+- `ReaderActivity`/`ParagraphAdapter`：底栏第 5 个「✦ AI」；长按段落弹「写段评 / 解释生词」二选一
+
+### 6.4 风险登记（更新）
+| 风险 | 对策 |
+|---|---|
+| Kotlin 2.0→2.4 引发现有代码编译错误 | 单独构建验证；失败逐条修，不回滚功能 |
+| 932MB 下载耗流量/空间 | 显式按钮 + WiFi 提示 + 进度 + 取消 + 可删；绝不后台偷跑 |
+| 模型内存峰值 2.5-3.2GB | 下载前检测 availMem <3GB 弹警告；与 TTS 不并发（用户自行避免同时用） |
+| 小模型古文释义幻觉 | 本地词库优先；AI 结果一律标"仅供参考" |
+| 端侧 5-7 字/秒体感慢 | UI 明示"十几秒到一分钟"；限制输出 token；不假装流畅 |
+
+### 6.5 书源扩展接口（用户 12-04 要求预留）
+见 `docs/SOURCE-EXTENSION.md`：现有 `StoreSource`/`LegadoSource`/`OpdsSource`/`SearchAggregator` 已构成通用书源引擎，
+规则 JSON 结构、多域名回退、自定义 Header 的扩展位写明。**不内置任何站点域名或爬虫规则**，将来转私人库后由用户自己填规则即可接入。
+

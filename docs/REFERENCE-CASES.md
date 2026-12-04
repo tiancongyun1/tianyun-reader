@@ -84,7 +84,8 @@
 - 在线段评交互（阶段 4 迭代 2）：待调研
 - 下载源与公版资源（阶段 4 迭代 3）：Legado / 樱读 / Mihon / Thorium / Olib / Gutendex / 微信读书 / 起点 → ✅ 已登记，见 STAGE4-ITER3-DESIGN.md §1-2
 - 主页改造（阶段 4 迭代 3）：Mihon / 微信读书 / 起点 → ✅ 已登记，见 STAGE4-ITER3-DESIGN.md §1-3
-- 本地 AI 助手（迭代 4b）：樱读 LiteRT-LM / ColorTxt / ReadAny / anx-reader / 微信读书 / 番茄 → ✅ 已登记，见 STAGE5-DESIGN.md §1.1，模型定 **Qwen3-1.7B**（1.63GB 按需下载，用户 12-04 拍板换强档），Kotlin 需升 2.2.21
+- 本地 AI 助手（迭代 4b）：LiteRT-LM 官方 Kotlin API / Google AI Edge Gallery / 樱读 LiteRT-LM / Qwen3-1.7B 官方模型卡 / 微信读书 / 起点 → ✅ 已登记，见 STAGE5-DESIGN.md §6，模型定 **Qwen3-1.7B INT4（932MB）**，Kotlin 2.4.0 + LiteRT-LM 0.18.1（技术校正见 §6.1）
+- 书源扩展接口（用户 12-04 要求预留）：Legado / OPDS / 现有书城引擎 → ✅ 已登记，见 docs/SOURCE-EXTENSION.md，只留规则扩展点，不内置站点域名或爬虫
 - 多说话人语音包（迭代 4a）：樱读 / sherpa-onnx AIShell3 / 妙幕 / dsh-voice-mode / 微信读书 / 喜马拉雅 → ✅ 已登记，见 STAGE5-DESIGN.md §1.2，模型定 AIShell3（174 speaker，29MB）
 - 音色语义标签（迭代 4a 补遗）：AISHELL-3 官方论文 / WThirteen spk-info.txt / GTR-Voice / latest_tts / 喜马拉雅 / 微信读书 / 起点 → ✅ 已登记，见 STAGE5-DESIGN.md §5，174 人属性 100% 匹配，标签内置不跑脚本
 - 场景背景音（迭代 4a）：Kenney CC0 / sparklinlabs / Audible / 微信读书 / Legado / 静读天下 / KOReader → ✅ 已登记，见 STAGE5-DESIGN.md §1.3，CC0 精简包

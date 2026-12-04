@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -36,10 +38,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     // onnx 模型不要压缩：压缩后每次加载都要先解压到内存，启动朗读会明显变慢
     androidResources {
         noCompress += listOf("onnx")
@@ -47,6 +45,13 @@ android {
 
     packaging {
         jniLibs { useLegacyPackaging = false }
+    }
+}
+
+// Kotlin 2.4 起旧的 kotlinOptions.jvmTarget 是编译错误，必须迁移到 compilerOptions DSL
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
