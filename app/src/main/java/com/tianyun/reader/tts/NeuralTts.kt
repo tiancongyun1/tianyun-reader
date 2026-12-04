@@ -76,14 +76,20 @@ object NeuralTts {
         return try {
             val tokens = File(dir, "tokens.txt")
             val lexicon = File(dir, "lexicon.txt")
-            val espeak = File(rootDir(context), "espeak-ng-data")
+            // 中文模型用 FST 规则做文本归一化：数字、日期、电话、多音字，
+            // 不加这几个 fst 会出现"2024 年读成一串数字"的情况
+            val ruleFsts = listOf("date.fst", "number.fst", "phone.fst")
+                .map { File(dir, it) }
+                .filter { it.exists() }
+                .joinToString(",") { it.absolutePath }
+
             val config = OfflineTtsConfig(
                 model = OfflineTtsModelConfig(
                     vits = OfflineTtsVitsModelConfig(
                         model = model.absolutePath,
                         tokens = tokens.absolutePath,
                         lexicon = if (lexicon.exists()) lexicon.absolutePath else "",
-                        dataDir = if (espeak.exists()) espeak.absolutePath else "",
+                        dataDir = "",
                         noiseScale = 0.667f,
                         noiseScaleW = 0.8f,
                         lengthScale = 1.0f
@@ -92,6 +98,7 @@ object NeuralTts {
                     debug = false,
                     provider = "cpu"
                 ),
+                ruleFsts = ruleFsts,
                 maxNumSentences = 1,
                 silenceScale = 0.2f
             )

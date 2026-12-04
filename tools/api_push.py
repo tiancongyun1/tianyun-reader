@@ -46,11 +46,7 @@ def changed_files():
         ["git", "diff", "--name-only", "origin/main", "HEAD"],
         capture_output=True, text=True, check=True,
     ).stdout
-    names = [n.strip() for n in out.splitlines() if n.strip()]
-    missing = [n for n in names if not os.path.exists(n)]
-    if missing:
-        sys.exit(f"missing local files: {missing}")
-    return names
+    return [n.strip() for n in out.splitlines() if n.strip()]
 
 
 ref = call("GET", f"{API}/git/ref/heads/{BRANCH}")
@@ -63,6 +59,11 @@ print("files:", len(files))
 
 entries = []
 for path in files:
+    if not os.path.exists(path):
+        # 本地已删除：base_tree 里 sha=null 表示移除该条目
+        entries.append({"path": path, "mode": "100644", "type": "blob", "sha": None})
+        print("  delete", path)
+        continue
     with open(path, "rb") as f:
         b64 = base64.b64encode(f.read()).decode()
     blob = call("POST", f"{API}/git/blobs", {"content": b64, "encoding": "base64"})

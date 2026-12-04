@@ -157,6 +157,7 @@ object TtsController {
             prefetchParagraph(index + 1)
 
             var jumped = false
+            var failures = 0
             for (seg in segments) {
                 if (!running) return
                 while (halted && running) Thread.sleep(80)
@@ -165,7 +166,16 @@ object TtsController {
                 val wanted = if (dialogueMode && seg.dialogue) Voice.CHAOWEN else voice
                 val audio = pipeline.take(ctx, wanted, seg.text, speed)
                     ?: pipeline.take(ctx, voice, seg.text, speed)
-                if (audio == null || audio.samples.isEmpty()) continue
+                if (audio == null || audio.samples.isEmpty()) {
+                    // 连续几句都合成不出来，基本是模型/配置问题，明确报错而不是静默"读完"
+                    failures++
+                    if (failures >= 3) {
+                        fail(NeuralTts.lastError.ifEmpty { "语音合成失败，请重装应用" })
+                        return
+                    }
+                    continue
+                }
+                failures = 0
 
                 publish {
                     it.copy(

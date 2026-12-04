@@ -54,21 +54,14 @@ jobs:
             echo "模型文件: $onnx"
             cp "$onnx" "$dst/model.onnx"
             cp "$pkg"/tokens.txt "$dst/tokens.txt"
-            cp "$pkg"/lexicon.txt "$dst/lexicon.txt" 2>/dev/null || true
+            # 中文 piper 模型靠 lexicon + FST 规则做文本归一化（数字/日期/多音字），
+            # 不需要 espeak-ng-data —— 这一点是构建时才发现并修正的
+            cp "$pkg"/lexicon.txt "$dst/lexicon.txt"
+            cp "$pkg"/date.fst "$dst/date.fst" 2>/dev/null || true
+            cp "$pkg"/number.fst "$dst/number.fst" 2>/dev/null || true
+            cp "$pkg"/phone.fst "$dst/phone.fst" 2>/dev/null || true
             echo "--- $pkg 内容 ---"; ls -lh "$pkg"
           done
-          # 两个音色共用一份 espeak-ng-data，省 13MB
-          for src in /tmp/vits-piper-zh_CN-xiao_ya-medium-int8 /tmp/vits-piper-zh_CN-chaowen-medium-int8; do
-            if [ -d "$src/espeak-ng-data" ]; then
-              cp -r "$src/espeak-ng-data" "$GITHUB_WORKSPACE/app/src/main/assets/tts/espeak-ng-data"
-              echo "espeak-ng-data 来自 $src"
-              break
-            fi
-          done
-          if [ ! -d "$GITHUB_WORKSPACE/app/src/main/assets/tts/espeak-ng-data" ]; then
-            echo "::error::模型包里没有 espeak-ng-data，中文发音会失败"
-            exit 1
-          fi
           du -sh "$GITHUB_WORKSPACE/app/src/main/assets/tts"
           echo "::endgroup::"
 
