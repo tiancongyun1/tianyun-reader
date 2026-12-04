@@ -21,8 +21,8 @@ android {
         applicationId = "com.tianyun.reader"
         minSdk = 26          // Android 8.0
         targetSdk = 35       // 阶段 5 再升 36 并回归验证
-        versionCode = 11
-        versionName = "0.6.0-stage5-5"
+        versionCode = 12
+        versionName = "0.6.1-stage5-5b"
         resourceConfigurations += listOf("zh", "en")
         // 只打包手机常用的两个 ABI，推理库的 so 体积能省一半
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }

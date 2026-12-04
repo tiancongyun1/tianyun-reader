@@ -83,6 +83,18 @@
                 android:paddingTop="2dp" />
         </LinearLayout>
 
+        <!-- 书签：右上角常驻入口，点开是"加/取消当前位置 + 书签列表" -->
+        <TextView
+            android:id="@+id/readerBookmark"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🔖"
+            android:textSize="16sp"
+            android:paddingStart="10dp"
+            android:paddingEnd="2dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp" />
+
         <TextView
             android:id="@+id/readerPercent"
             android:layout_width="wrap_content"
@@ -94,7 +106,7 @@
 
     </LinearLayout>
 
-    <!-- 底部工具栏：目录 / 进度 / 听书 / 设置 -->
+    <!-- 底部工具栏：目录 / 进度 / 听书 / AI / 设置（书签在顶栏右上角） -->
     <LinearLayout
         android:id="@+id/readerBottom"
         android:layout_width="match_parent"

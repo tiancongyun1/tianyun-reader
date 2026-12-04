@@ -29,6 +29,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.tianyun.reader.data.BookMetaStore
 import com.tianyun.reader.data.BookRepository
+import com.tianyun.reader.data.BookmarkStore
 import com.tianyun.reader.data.CommentStore
 import com.tianyun.reader.data.HanziConv
 import com.tianyun.reader.data.ReadSettings
@@ -60,6 +61,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var repo: BookRepository
     private lateinit var store: CommentStore
+    private lateinit var bookmarks: BookmarkStore
     private lateinit var settings: ReadSettings
     private lateinit var meta: BookMetaStore
     private lateinit var sources: BookSourceStore
@@ -126,6 +128,7 @@ class MainActivity : AppCompatActivity() {
 
         repo = BookRepository(this)
         store = CommentStore(this)
+        bookmarks = BookmarkStore(this)
         settings = ReadSettings(this)
         meta = BookMetaStore(this)
         sources = BookSourceStore(this)
@@ -622,7 +625,7 @@ class MainActivity : AppCompatActivity() {
         if (targets.isEmpty()) return
         AlertDialog.Builder(this)
             .setTitle("删除选中的 ${targets.size} 本？")
-            .setMessage("书会从书架移除，对应的阅读进度、段评和排版记忆也会一起删掉。")
+            .setMessage("书会从书架移除，对应的阅读进度、段评、书签和排版记忆也会一起删掉。")
             .setNegativeButton("取消", null)
             .setPositiveButton("删除") { _, _ ->
                 var ok = 0
@@ -630,6 +633,7 @@ class MainActivity : AppCompatActivity() {
                     if (repo.delete(file)) {
                         settings.clearProgress(file.name)
                         store.clear(file.name)
+                        bookmarks.clear(file.name)
                         meta.forget(file.name)
                         ok++
                     }

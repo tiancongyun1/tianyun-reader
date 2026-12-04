@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    书签段落的左侧金线。
+    画在正文自己的背景上，而不是额外加一个 View：
+    LinearLayout 里 height=match_parent 的 View 在 wrap_content 父容器里会被测成
+    整屏高度，反而把版面撑坏；背景图没有测量问题。
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="3dp"
+        android:gravity="left|fill_vertical">
+        <shape android:shape="rectangle">
+            <solid android:color="#C9A227" />
+            <corners android:radius="2dp" />
+        </shape>
+    </item>
+</layer-list>

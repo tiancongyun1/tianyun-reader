@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.tianyun.reader.R
 import com.tianyun.reader.data.BookParser
 import com.tianyun.reader.data.BookMetaStore
+import com.tianyun.reader.data.BookmarkStore
 import com.tianyun.reader.data.Chapter
 import com.tianyun.reader.data.Chapters
 import com.tianyun.reader.data.CommentStore
@@ -41,6 +42,7 @@ import java.io.File
 class ReaderActivity : AppCompatActivity() {
 
     private lateinit var store: CommentStore
+    private lateinit var bookmarks: BookmarkStore
     private lateinit var settings: ReadSettings
     private lateinit var meta: BookMetaStore
     private var adapter: ParagraphAdapter? = null
@@ -52,6 +54,7 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var titleView: TextView
     private lateinit var chapterView: TextView
     private lateinit var percentView: TextView
+    private lateinit var bookmarkView: TextView
     private lateinit var backView: TextView
 
     private var bookId = ""
@@ -64,6 +67,8 @@ class ReaderActivity : AppCompatActivity() {
     private var loadToken = 0
     /** 当前正文是按哪种繁简设置排的；切换后必须重新解析，否则看到的是旧文字 */
     private var hanApplied = true
+    /** 已加书签的段落下标（缓存一份：滚动时不能每次都去解析 JSON） */
+    private var bookmarkSet: Set<Int> = emptySet()
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -85,6 +90,7 @@ class ReaderActivity : AppCompatActivity() {
         bookId = book.name
         bookPath = book.absolutePath
         store = CommentStore(this)
+        bookmarks = BookmarkStore(this)
         settings = ReadSettings(this)
         meta = BookMetaStore(this)
         meta.touchRead(bookId)
@@ -96,6 +102,7 @@ class ReaderActivity : AppCompatActivity() {
         titleView = findViewById(R.id.readerTitle)
         chapterView = findViewById(R.id.readerChapter)
         percentView = findViewById(R.id.readerPercent)
+        bookmarkView = findViewById(R.id.readerBookmark)
         backView = findViewById(R.id.readerBack)
 
         recyclerView.layoutManager = LinearLayoutManager(this)
@@ -107,6 +114,7 @@ class ReaderActivity : AppCompatActivity() {
 
         titleView.text = book.nameWithoutExtension
         backView.setOnClickListener { finish() }
+        bookmarkView.setOnClickListener { showBookmarks() }
         findViewById<View>(R.id.navCatalog).setOnClickListener { showCatalog() }
         findViewById<View>(R.id.navProgress).setOnClickListener { showProgress() }
         findViewById<View>(R.id.navListen).setOnClickListener { showListen() }
@@ -145,6 +153,7 @@ class ReaderActivity : AppCompatActivity() {
         hanApplied = settings.hanSimplified
         paragraphs = items
         chapters = bookChapters
+        bookmarkSet = bookmarks.marked(bookId)
         bookTitle = title.ifEmpty { bookId.substringBeforeLast('.') }
         titleView.text = bookTitle
 
@@ -156,7 +165,9 @@ class ReaderActivity : AppCompatActivity() {
             onExplainClick = { text ->
                 val found = com.tianyun.reader.llm.LocalDictionary.findWord(text)
                 AiSheet(this, chapterText(), found?.first ?: "", paragraphs, currentPosition()).show()
-            }
+            },
+            onBookmarkClick = { index -> toggleBookmark(index) },
+            bookmarks = bookmarkSet
         )
         adapter = newAdapter
         recyclerView.adapter = newAdapter
@@ -191,12 +202,15 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun updateHeaderInfo() {
+        val pos = currentPosition()
         percentView.text = "${percent()}%"
+        // 当前这一段有书签就把图标点亮，扫一眼就知道自己在书签上
+        bookmarkView.alpha = if (pos in bookmarkSet) 1f else 0.45f
         if (chapters.isEmpty()) {
             chapterView.text = ""
             return
         }
-        val index = Chapters.indexOf(chapters, currentPosition())
+        val index = Chapters.indexOf(chapters, pos)
         chapterView.text = if (index in chapters.indices) chapters[index].title else ""
     }
 
@@ -238,6 +252,49 @@ class ReaderActivity : AppCompatActivity() {
     private fun showProgress() {
         setChrome(false)
         ProgressSheet(this, paragraphs.size, currentPosition()) { target -> jumpTo(target) }.show()
+    }
+
+    /** 当前段落在哪一章（书签存章节名用；没识别到章节就留空） */
+    private fun chapterTitleAt(position: Int): String {
+        if (chapters.isEmpty()) return ""
+        val index = Chapters.indexOf(chapters, position)
+        return if (index in chapters.indices) chapters[index].title else ""
+    }
+
+    /** 正文长按「把这段加为书签」：同一段再点一次就取消 */
+    private fun toggleBookmark(position: Int) {
+        if (paragraphs.isEmpty()) return
+        val pos = position.coerceIn(0, paragraphs.size - 1)
+        val added = bookmarks.toggle(bookId, pos, chapterTitleAt(pos), paragraphs[pos])
+        bookmarkSet = bookmarks.marked(bookId)
+        adapter?.updateBookmarks(bookmarkSet)
+        updateHeaderInfo()
+        Toast.makeText(
+            this,
+            if (added) "已加书签 · 第 ${pos + 1} 段" else "已取消这个位置的书签",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun showBookmarks() {
+        if (paragraphs.isEmpty()) return
+        setChrome(false)
+        val pos = currentPosition()
+        BookmarkSheet(
+            context = this,
+            bookId = bookId,
+            store = bookmarks,
+            total = paragraphs.size,
+            current = pos,
+            chapterTitle = chapterTitleAt(pos),
+            currentPreview = paragraphs.getOrElse(pos) { "" },
+            onJump = { target -> jumpTo(target) },
+            onChanged = {
+                bookmarkSet = bookmarks.marked(bookId)
+                adapter?.updateBookmarks(bookmarkSet)
+                updateHeaderInfo()
+            }
+        ).show()
     }
 
     private fun showAi() {
