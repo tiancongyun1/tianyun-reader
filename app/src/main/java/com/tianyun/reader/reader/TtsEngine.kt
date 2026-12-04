@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -87,13 +86,13 @@ class TtsEngine(
         }
     }
 
-    fun isLanguageOk(): Boolean = languageResult == TextToSpeech.LANG_OK
+    fun isLanguageOk(): Boolean = languageResult == TextToSpeech.SUCCESS
 
     /** 打开系统 TTS 设置，让用户自己装语音包/换引擎 */
     fun openSystemSettings() {
         val intents = listOf(
             Intent("com.android.settings.TTS_SETTINGS"),
-            Intent(Settings.ACTION_TEXT_TO_SPEECH_SETTINGS)
+            Intent("android.settings.TTS_SETTINGS")
         )
         for (intent in intents) {
             try {
