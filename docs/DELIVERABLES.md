@@ -6,9 +6,11 @@
 |---|---|
 | 版本 | `0.5.0-stage5-4b`（versionCode 8） |
 | 构建 | GitHub Actions run **47331747857**，结论 success，远端 commit `58477a0c` |
-| 产物 | `tianyun-reader-debug`，**76.56 MB** |
-| 下载 | 仓库 → Actions → 最新绿色那条 → Artifacts |
-| 体积红线 | ≤120MB ✅（大模型/语音包均不进包） |
+| 产物 | Artifacts 压缩包 **76.56 MB**；解压后实际 APK **122.96 MB** |
+| 手机直链 | https://github.com/tiancongyun1/tianyun-reader/releases/download/v0.5.0-stage5-4b/tianyun-reader-0.5.0-stage5-4b.apk |
+| Release 页 | https://github.com/tiancongyun1/tianyun-reader/releases/tag/v0.5.0-stage5-4b |
+| Actions | https://github.com/tiancongyun1/tianyun-reader/actions/runs/47332163545 （Artifacts 需登录） |
+| 体积 | 实际 APK 122.96MB（≈123MB）；语音包/大模型均不进包 |
 
 ## 功能全景
 
