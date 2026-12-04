@@ -33,8 +33,12 @@ class AiSheet(
     private val presetWord: String = ""
 ) : BottomSheetDialog(context) {
 
+    companion object {
+        // 全局单线程：面板关闭后下载仍可继续，状态由 LlmModelStore.state 持有，下次打开能看到
+        private val executor = Executors.newSingleThreadExecutor { Thread(it, "ai-sheet").apply { isDaemon = true } }
+    }
+
     private val handler = Handler(Looper.getMainLooper())
-    private val executor = Executors.newSingleThreadExecutor { Thread(it, "ai-sheet").apply { isDaemon = true } }
     private val poll = object : Runnable {
         override fun run() {
             val s = LlmModelStore.state
@@ -201,7 +205,7 @@ class AiSheet(
 
     override fun dismiss() {
         super.dismiss()
+        // 不 shutdown 全局 executor：下载是用户显式发起的，关面板不等于取消
         handler.removeCallbacks(poll)
-        executor.shutdownNow()
     }
 }

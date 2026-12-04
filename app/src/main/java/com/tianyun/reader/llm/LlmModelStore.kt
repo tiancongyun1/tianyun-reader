@@ -70,7 +70,7 @@ object LlmModelStore {
             if (conn.responseCode !in 200..299) {
                 throw IllegalStateException("下载失败：HTTP ${conn.responseCode}")
             }
-            val total = conn.contentLength.takeIf { it > 0 } ?: MODEL_BYTES
+            val total = conn.contentLength.toLong().takeIf { it > 0 } ?: MODEL_BYTES
             BufferedInputStream(conn.inputStream, 64 * 1024).use { input ->
                 FileOutputStream(tmp).use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -120,8 +120,9 @@ object LlmModelStore {
         }
     }
 
-    /** 删除模型，释放约 932MB */
+    /** 删除模型，释放约 932MB；下载中先取消，避免删完又被写回 */
     fun delete(context: Context) {
+        cancelled = true
         LlmEngine.close()
         modelFile(context).delete()
         state = DownloadState()
