@@ -20,7 +20,8 @@ captures/
 app/libs/*.jar
 app/libs/*.aar
 app/src/main/jniLibs/
-app/src/main/assets/tts/
+app/src/main/assets/tts/*
+!app/src/main/assets/tts/spk-info.txt
 
 # API 密钥等本地配置（绝不入库）
 .env

@@ -21,7 +21,8 @@ import java.util.concurrent.Executors
  * 音色库：下载 AIShell3（174 说话人）、试听、把说话人映射成角色（旁白/对白/自定义）。
  *
  * 参考樱读的语音包按需下载 + dsh-voice-mode 的音色步进切换 + 喜马拉雅固定试听句。
- * 174 个说话人是 SSBxxxx 编号，没有语义标签，所以让用户试听后自己命名角色。
+ * 174 个说话人带 AISHELL-3 官方属性标签（年龄/性别/口音），自动生成语义名，
+ * 不用逐个盲听；主观角色感仍需试听确认。
  */
 class VoiceLibraryActivity : AppCompatActivity() {
 
@@ -64,7 +65,7 @@ class VoiceLibraryActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         container.addView(heading("音色库 · 174 种声音"))
-        container.addView(note("APK 只带 2 个基础音色。下载 AIShell3 语音包（约 30MB）后，一个模型里就能切换 174 个不同说话人——试听后把它们命名成「旁白」「壮汉」「小孩」等角色。"))
+        container.addView(note("APK 只带 2 个基础音色。下载 AIShell3 语音包（约 30MB）后即可切换 174 个说话人。每个声音已按 AISHELL-3 官方标注生成「青年女声·北方」这类标签，无需逐个盲听；标签只说明年龄/性别/口音，具体角色感请试听确认。"))
 
         statusText = TextView(this).apply {
             textSize = 16f; setTextColor(0xFF2E4A36.toInt())
@@ -101,7 +102,21 @@ class VoiceLibraryActivity : AppCompatActivity() {
         container.addView(deleteBtn)
 
         container.addView(heading("角色映射"))
-        container.addView(note("每个角色绑定一个说话人。朗读时旁白用「旁白」音色，人物对白用「对白」音色；也可以加自定义角色。"))
+        container.addView(note("朗读时旁白用「旁白」音色，人物对白用「对白」音色；也可以按性别/年龄筛选，或加自定义角色。"))
+        val autoBtn = Button(this).apply { text = "一键智能分配（旁白成年女声 / 对白青年男声）" }
+        autoBtn.setOnClickListener {
+            val speakers = VoicePackStore.speakers(this@VoiceLibraryActivity)
+            if (speakers.isEmpty()) {
+                Toast.makeText(this, "请先下载语音包", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val (main, dialogue) = SpeakerLabels.autoAssign(this, speakers)
+            VoicePackStore.setMainSid(this, main)
+            VoicePackStore.setDialogueSid(this, dialogue)
+            refreshReady()
+            Toast.makeText(this, "已按官方属性分配，点「试听」确认", Toast.LENGTH_SHORT).show()
+        }
+        container.addView(autoBtn)
         rolesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         container.addView(rolesBox)
 
@@ -136,8 +151,12 @@ class VoiceLibraryActivity : AppCompatActivity() {
             setPadding(0, dp(8), 0, dp(8))
         }
         val label = TextView(this).apply {
-            text = "$name：${if (sid in speakers.indices) speakers[sid] else "未设置"}"
-            textSize = 15f; setTextColor(0xFF332C22.toInt())
+            text = if (sid in speakers.indices) {
+                val info = SpeakerLabels.info(this@VoiceLibraryActivity, speakers[sid])
+                "$name：${SpeakerLabels.display(this@VoiceLibraryActivity, speakers[sid])}" +
+                    if (info != null) "\n建议：${info.roleHint}" else ""
+            } else "$name：未设置"
+            textSize = 14f; setTextColor(0xFF332C22.toInt())
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         row.addView(label)
@@ -167,19 +186,53 @@ class VoiceLibraryActivity : AppCompatActivity() {
         rolesBox.addView(row)
     }
 
-    private fun showSpeakerPicker(role: String, current: Int, speakers: List<String>, custom: Boolean) {
-        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, speakers)
-        AlertDialog.Builder(this)
+    private fun showSpeakerPicker(
+        role: String,
+        current: Int,
+        speakers: List<String>,
+        custom: Boolean,
+        indices: List<Int>? = null
+    ) {
+        val choices = indices ?: speakers.indices.toList()
+        val labels = choices.map { SpeakerLabels.display(this, speakers[it]) }
+        val builder = AlertDialog.Builder(this)
             .setTitle("为「$role」选择说话人（点一个试听+选用）")
-            .setAdapter(adapter) { _, which ->
-                if (custom) VoicePackStore.setRole(this, role, which)
-                else if (role == "旁白") VoicePackStore.setMainSid(this, which)
-                else VoicePackStore.setDialogueSid(this, which)
+            .setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)) { _, which ->
+                val sid = choices[which]
+                if (custom) VoicePackStore.setRole(this, role, sid)
+                else if (role == "旁白") VoicePackStore.setMainSid(this, sid)
+                else VoicePackStore.setDialogueSid(this, sid)
                 handler.post { refreshReady() }
-                preview(which)
+                preview(sid)
             }
-            .setNegativeButton("取消", null)
-            .show()
+        if (indices == null) {
+            builder.setNeutralButton("按标签筛选") { _, _ -> showSpeakerFilter(role, current, speakers, custom) }
+        }
+        builder.setNegativeButton("取消", null).show()
+    }
+
+    /** 先选性别、再选年龄段，避免 174 个裸编号里翻找 */
+    private fun showSpeakerFilter(role: String, current: Int, speakers: List<String>, custom: Boolean) {
+        val genders = arrayOf("女声", "男声", "不限")
+        AlertDialog.Builder(this)
+            .setTitle("第 1 步：性别")
+            .setItems(genders) { _, g ->
+                val gender = if (g == 0) "female" else if (g == 1) "male" else null
+                val ages = arrayOf("少年（14岁以下）", "青年（14-25岁）", "成年（26-40岁）", "中老年（41岁以上）", "不限")
+                AlertDialog.Builder(this)
+                    .setTitle("第 2 步：年龄段")
+                    .setItems(ages) { _, a ->
+                        val age = when (a) { 0 -> "A"; 1 -> "B"; 2 -> "C"; 3 -> "D"; else -> null }
+                        val found = SpeakerLabels.filter(this, speakers, gender, age)
+                        if (found.isEmpty()) {
+                            Toast.makeText(this, "没有符合该条件的音色，换一个组合", Toast.LENGTH_SHORT).show()
+                        } else {
+                            showSpeakerPicker(role, current, speakers, custom, found)
+                        }
+                    }
+                    .setNegativeButton("取消", null).show()
+            }
+            .setNegativeButton("取消", null).show()
     }
 
     private fun showAddRole(speakers: List<String>) {
