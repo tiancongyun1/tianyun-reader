@@ -35,22 +35,44 @@ object NeuralTts {
     fun install(context: Context): Boolean {
         val root = rootDir(context)
         val stamp = File(root, STAMP)
-        if (stamp.exists() && builtInPresent(context)) return true
+        // 已经完整就什么都不做（第二次进听书不会被 65MB 拷贝拖慢）
+        if (builtInPresent(context)) {
+            if (!stamp.exists()) runCatching { stamp.writeText("ok") }
+            return true
+        }
         return try {
             root.mkdirs()
             copyAssetDir(context.assets, "tts", root)
+            // 拷完还是缺：多半是上一次解压被系统杀掉留下半成品，清空重来一次
+            if (!builtInPresent(context)) {
+                root.deleteRecursively()
+                root.mkdirs()
+                copyAssetDir(context.assets, "tts", root)
+            }
             val ok = builtInPresent(context)
             if (ok) {
                 stamp.writeText("ok")
+                lastError = ""
             } else {
-                lastError = "内置语音模型缺失（构建时未打包）"
+                val missing = missingModel(context)
+                lastError = if (missing.isEmpty()) {
+                    "内置语音模型解压失败：文件不完整，可卸载重装一次"
+                } else {
+                    "内置语音模型解压失败：缺 $missing/model.onnx。可卸载重装一次"
+                }
             }
             ok
         } catch (e: Throwable) {
-            lastError = "语音模型安装失败：${e.message}"
+            lastError = "语音模型安装失败：${e.message ?: e.javaClass.simpleName}"
             false
         }
     }
+
+    /** 哪个内置音色的 model.onnx 还没落地（用于给出可执行的错误提示） */
+    private fun missingModel(context: Context): String =
+        Voice.BUILT_IN.map { it.model }.distinct().firstOrNull {
+            File(File(rootDir(context), it), "model.onnx").length() <= 512 * 1024
+        } ?: ""
 
     private fun builtInPresent(context: Context): Boolean =
         Voice.BUILT_IN.map { it.model }.distinct().all {
