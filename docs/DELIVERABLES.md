@@ -5,7 +5,7 @@
 | 项 | 值 |
 |---|---|
 | 版本 | `0.5.0-stage5-4b`（versionCode 8） |
-| 构建 | GitHub Actions run **47331342130**，结论 success，commit `a9fb115a` |
+| 构建 | GitHub Actions run **47331747857**，结论 success，远端 commit `58477a0c` |
 | 产物 | `tianyun-reader-debug`，**76.56 MB** |
 | 下载 | 仓库 → Actions → 最新绿色那条 → Artifacts |
 | 体积红线 | ≤120MB ✅（大模型/语音包均不进包） |
