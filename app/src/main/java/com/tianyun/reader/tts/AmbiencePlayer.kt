@@ -105,6 +105,20 @@ object AmbiencePlayer {
         return current
     }
 
+    /**
+     * AI 判定的场景：直接切，不再要求连续命中（模型看过整段上下文，比关键词可信）。
+     * none = 这一段不该有环境音，直接停掉，避免上一段的雨声一直拖着。
+     */
+    fun follow(scene: Scene) {
+        if (!enabled) return
+        if (scene == Scene.NONE) {
+            if (current != Scene.NONE) stop()
+            return
+        }
+        if (scene == current) return
+        play(scene)
+    }
+
     /** 手动指定场景（设置页/调试用） */
     fun play(scene: Scene) {
         val ctx = appContext ?: return

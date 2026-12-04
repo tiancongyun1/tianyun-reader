@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import com.tianyun.reader.llm.SceneDirector
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
@@ -55,6 +56,11 @@ object TtsController {
     private var speed = 1.0f
     private var dialogueMode = true
 
+    /** AI 场景导演的结论（逐段的场景 + 对白性别）；null = 未分析，走关键词规则 */
+    @Volatile
+    private var scenePlan: SceneDirector.Plan? = null
+    private val genderVoices = HashMap<Char, Voice>()
+
     var bookPath: String = ""
         private set
     var bookTitle: String = ""
@@ -95,6 +101,10 @@ object TtsController {
         }
 
         shutdownLoop()
+        if (bookPath != path) {
+            scenePlan = null
+            genderVoices.clear()
+        }
         bookPath = path
         bookTitle = title
         paragraphs = texts
@@ -154,8 +164,14 @@ object TtsController {
                 continue
             }
 
-            // 场景背景音：整段文本判定一次，连续命中才切场景（误判容忍）
-            AmbiencePlayer.observe(paragraphs[index])
+            // 场景背景音：有 AI 结论就用结论（逐段精确），否则退回关键词规则
+            val plan = scenePlan
+            val planned = plan?.scenes?.get(index)
+            if (planned != null) {
+                AmbiencePlayer.follow(AmbiencePlayer.Scene.fromKey(planned))
+            } else {
+                AmbiencePlayer.observe(paragraphs[index])
+            }
 
             // 预取下一段开头，避免每段开头都要等合成（樱读的做法）
             prefetchParagraph(index + 1)
@@ -167,7 +183,7 @@ object TtsController {
                 while (halted && running) Thread.sleep(80)
                 if (!running) return
 
-                val wanted = voiceFor(seg.dialogue)
+                val wanted = voiceFor(seg.dialogue, index)
                 val audio = pipeline.take(ctx, wanted, seg.text, speed)
                     ?: pipeline.take(ctx, voice, seg.text, speed)
                 if (audio == null || audio.samples.isEmpty()) {
@@ -212,8 +228,13 @@ object TtsController {
      * - 语音包：对白用「对白」角色卡映射的 sid，旁白用「旁白」映射的 sid；
      *   没映射则退回当前 voice
      */
-    private fun voiceFor(isDialogue: Boolean): Voice {
+    private fun voiceFor(isDialogue: Boolean, paragraph: Int): Voice {
         if (!dialogueMode) return voice
+        // AI 判出这段对白是男是女：按性别换声音，比"对白统一一个音色"更接近分角色
+        if (isDialogue) {
+            val gender = scenePlan?.genders?.get(paragraph)
+            if (gender != null) voiceForGender(gender)?.let { return it }
+        }
         if (!voice.builtIn && voice.model == "aishell3") {
             val ctx = appContext ?: return voice
             val sid = VoicePackStore.dialogueSid(ctx).takeIf { it >= 0 }
@@ -224,12 +245,55 @@ object TtsController {
         return voice
     }
 
+    /**
+     * 按性别取一个音色：
+     * - 没装语音包：男声用超文、女声用小雅（内置就这么两个，够区分）
+     * - 装了语音包：从 174 人里挑"青年 + 对应性别"，拿不到再放宽到任意同性别
+     * 结果缓存，避免每句都查一遍属性表。
+     */
+    private fun voiceForGender(gender: Char): Voice? {
+        val ctx = appContext ?: return null
+        if (!NeuralTts.voicePackReady(ctx)) {
+            return if (gender == 'f') Voice.XIAOYA else Voice.CHAOWEN
+        }
+        genderVoices[gender]?.let { return it }
+        val speakers = VoicePackStore.speakers(ctx)
+        if (speakers.isEmpty()) return null
+        val want = if (gender == 'f') "female" else "male"
+        val candidates = SpeakerLabels.filter(ctx, speakers, gender = want)
+        val idx = candidates.firstOrNull { SpeakerLabels.info(ctx, speakers[it])?.age == "B" }
+            ?: candidates.firstOrNull()
+            ?: return null
+        val picked = VoicePackStore.voiceFor(ctx, idx) ?: return null
+        genderVoices[gender] = picked
+        return picked
+    }
+
+    /** 应用 AI 场景分析结果（来自 AiSheet），下一次朗读生效 */
+    fun applyScenePlan(plan: SceneDirector.Plan) {
+        scenePlan = plan
+        genderVoices.clear()
+        publish {
+            it.copy(
+                message = "已应用 AI 场景：识别出 ${plan.sceneCount} 段环境声、" +
+                    "男声对白 ${plan.maleCount} 段、女声对白 ${plan.femaleCount} 段"
+            )
+        }
+    }
+
+    fun clearScenePlan() {
+        scenePlan = null
+        genderVoices.clear()
+    }
+
+    fun scenePlan(): SceneDirector.Plan? = scenePlan
+
     private fun prefetchParagraph(pIndex: Int) {
         val ctx = appContext ?: return
         if (pIndex >= paragraphs.size) return
         val segs = SpeechText.segments(paragraphs[pIndex]).take(5)
         for (seg in segs) {
-            pipeline.prefetch(ctx, voiceFor(seg.dialogue), seg.text, speed)
+            pipeline.prefetch(ctx, voiceFor(seg.dialogue, pIndex), seg.text, speed)
         }
     }
 

@@ -25,6 +25,7 @@ import com.tianyun.reader.data.BookMetaStore
 import com.tianyun.reader.data.Chapter
 import com.tianyun.reader.data.Chapters
 import com.tianyun.reader.data.CommentStore
+import com.tianyun.reader.data.HanziConv
 import com.tianyun.reader.data.ReadSettings
 import com.tianyun.reader.tts.TtsController
 import java.io.File
@@ -61,6 +62,8 @@ class ReaderActivity : AppCompatActivity() {
     private var chromeVisible = false
     private var progressRestored = false
     private var loadToken = 0
+    /** 当前正文是按哪种繁简设置排的；切换后必须重新解析，否则看到的是旧文字 */
+    private var hanApplied = true
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -107,7 +110,7 @@ class ReaderActivity : AppCompatActivity() {
         findViewById<View>(R.id.navCatalog).setOnClickListener { showCatalog() }
         findViewById<View>(R.id.navProgress).setOnClickListener { showProgress() }
         findViewById<View>(R.id.navListen).setOnClickListener { showListen() }
-        findViewById<View>(R.id.navAi).setOnClickListener { AiSheet(this, chapterText()).show() }
+        findViewById<View>(R.id.navAi).setOnClickListener { showAi() }
         findViewById<View>(R.id.navSettings).setOnClickListener { showSettings() }
 
         loadBook(book)
@@ -126,15 +129,20 @@ class ReaderActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 BookParser.Result(listOf("打开失败：${e.message ?: "未知错误"}"))
             }
+            // 繁转简在后台线程做：26 万字的书也就百来毫秒，但不能放在主线程
+            val items = if (settings.hanSimplified) {
+                result.paragraphs.map { HanziConv.toSimplified(this, it) }
+            } else result.paragraphs
             main.post {
                 if (token != loadToken || isFinishing || isDestroyed) return@post
-                bindContent(result.paragraphs, result.title, result.chapters)
+                bindContent(items, result.title, result.chapters)
             }
         }.start()
     }
 
     private fun bindContent(items: List<String>, title: String, bookChapters: List<Chapter>) {
         loading.visibility = View.GONE
+        hanApplied = settings.hanSimplified
         paragraphs = items
         chapters = bookChapters
         bookTitle = title.ifEmpty { bookId.substringBeforeLast('.') }
@@ -147,7 +155,7 @@ class ReaderActivity : AppCompatActivity() {
             onTextClick = { toggleChrome() },
             onExplainClick = { text ->
                 val found = com.tianyun.reader.llm.LocalDictionary.findWord(text)
-                AiSheet(this, chapterText(), found?.first ?: "").show()
+                AiSheet(this, chapterText(), found?.first ?: "", paragraphs, currentPosition()).show()
             }
         )
         adapter = newAdapter
@@ -232,6 +240,11 @@ class ReaderActivity : AppCompatActivity() {
         ProgressSheet(this, paragraphs.size, currentPosition()) { target -> jumpTo(target) }.show()
     }
 
+    private fun showAi() {
+        // 场景分析从"当前位置"开始，所以要把整本书的段落和当前位置一起带过去
+        AiSheet(this, chapterText(), "", paragraphs, currentPosition()).show()
+    }
+
     private fun showListen() {
         if (paragraphs.isEmpty()) return
         ensureNotificationPermission()
@@ -240,7 +253,16 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun showSettings() {
-        SettingsSheet(this, settings) { applySettings() }.show()
+        SettingsSheet(this, settings) {
+            if (settings.hanSimplified != hanApplied) {
+                // 繁简换了，正文得重新解析：先记住现在看到第几段，重排后回到同一处
+                val keep = currentPosition()
+                settings.saveProgress(bookId, keep)
+                loadBook(File(bookPath))
+            } else {
+                applySettings()
+            }
+        }.show()
     }
 
     private fun jumpTo(position: Int) {

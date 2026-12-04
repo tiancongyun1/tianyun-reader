@@ -7,18 +7,21 @@ import java.net.URLEncoder
  * 古登堡公版书城（Gutendex API）。
  * 完全公有领域，零版权风险；中文书约 440 种（四大名著、鲁迅等）。
  * API 文档：https://gutendex.com
+ *
+ * 分页：接口每页 32 本，中文共 444 本。首屏只取第 1 页保证秒开，
+ * 需要更多时再取下一页（见 SearchAggregator.search 的 page 参数）。
  */
 class GutenbergSource(override val config: BookSource) : StoreSource {
 
-    override fun search(query: String, comic: Boolean): List<StoreBook> {
+    override fun search(query: String, comic: Boolean): List<StoreBook> = searchPage(query, comic, 1)
+
+    override fun searchPage(query: String, comic: Boolean, page: Int): List<StoreBook> {
         // 古登堡只有文字公版书，没有漫画
         if (comic) return emptyList()
         val q = if (query.isBlank()) "" else URLEncoder.encode(query, "UTF-8")
-        val url = if (q.isEmpty()) {
-            "${config.url.trimEnd('/')}/books?languages=zh&sort=popular"
-        } else {
-            "${config.url.trimEnd('/')}/books?languages=zh&search=$q"
-        }
+        val base = "${config.url.trimEnd('/')}/books?" +
+            if (q.isEmpty()) "languages=zh&sort=popular" else "languages=zh&search=$q"
+        val url = if (page <= 1) base else "$base&page=$page"
         val json = JSONObject(Net.get(url))
         val results = json.optJSONArray("results") ?: return emptyList()
         return (0 until results.length()).mapNotNull { i ->

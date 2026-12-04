@@ -1,8 +1,16 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+// 固定签名配置（keystore/keystore.properties），缺文件时退回空值，不影响纯编译
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore/keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -13,19 +21,35 @@ android {
         applicationId = "com.tianyun.reader"
         minSdk = 26          // Android 8.0
         targetSdk = 35       // 阶段 5 再升 36 并回归验证
-        versionCode = 8
-        versionName = "0.5.0-stage5-4b"
+        versionCode = 9
+        versionName = "0.6.0-stage5-5"
         resourceConfigurations += listOf("zh", "en")
         // 只打包手机常用的两个 ABI，推理库的 so 体积能省一半
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file(
+                keystoreProps.getProperty("storeFile") ?: "keystore/tianyun.p12"
+            )
+            storeType = keystoreProps.getProperty("storeType") ?: "PKCS12"
+            storePassword = keystoreProps.getProperty("storePassword") ?: ""
+            keyAlias = keystoreProps.getProperty("keyAlias") ?: "tianyun"
+            keyPassword = keystoreProps.getProperty("keyPassword")
+                ?: keystoreProps.getProperty("storePassword") ?: ""
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
+            // 调试包也用同一把证书：换成 release 包时不会因为签名不同装不上
+            signingConfig = signingConfigs.getByName("release")
         }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

@@ -2,13 +2,13 @@ package com.tianyun.reader.tts
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.tianyun.reader.net.Downloader
+import com.tianyun.reader.net.Mirrors
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 
 /**
@@ -36,7 +36,11 @@ object VoicePackStore {
         val downloading: Boolean = false,
         val progress: Int = 0,
         val done: Boolean = false,
-        val error: String = ""
+        val error: String = "",
+        val bytes: Long = 0L,
+        val total: Long = 0L,
+        val speed: Long = 0L,
+        val source: String = ""
     )
 
     @Volatile
@@ -98,73 +102,45 @@ object VoicePackStore {
      */
     fun download(context: Context) {
         if (state.downloading) return
-        state = DownloadState(downloading = true, progress = 0)
+        state = DownloadState(downloading = true, progress = 0, total = PACK_BYTES)
         val tmp = File(context.cacheDir, "aishell3.tar.bz2")
         try {
-            downloadFile(tmp)
-            state = state.copy(progress = 92)
-            if (tmp.length() != PACK_BYTES) {
-                throw IllegalStateException("下载不完整：${tmp.length()} / $PACK_BYTES 字节")
-            }
-            val actual = sha256(tmp)
-            if (!actual.equals(PACK_SHA256, ignoreCase = true)) {
-                throw IllegalStateException("校验失败：文件可能损坏或被篡改")
+            // 语音包在 GitHub Releases 上，国内直连常常只有几十 KB/s，走加速前缀再降级直连
+            val result = Downloader.fetch(
+                sources = Mirrors.github(context, PACK_URL),
+                dest = tmp,
+                expectedBytes = PACK_BYTES,
+                expectedSha256 = PACK_SHA256,
+                onProgress = { p ->
+                    state = state.copy(
+                        bytes = p.bytes,
+                        total = if (p.total > 0) p.total else PACK_BYTES,
+                        speed = p.speed,
+                        source = p.source,
+                        progress = (p.bytes * 90 / PACK_BYTES).toInt().coerceIn(0, 90)
+                    )
+                }
+            )
+            if (result is Downloader.Result.Fail) {
+                throw IllegalStateException(result.reason)
             }
             state = state.copy(progress = 95)
             extract(tmp, packDir(context))
-            val count = File(packDir(context), "speakers.txt").readLines().size
+            val speakersFile = File(packDir(context), "speakers.txt")
+            val count = speakersFile.readLines().count { it.isNotBlank() }
             if (count < 100) throw IllegalStateException("音色包内容异常：只有 $count 个说话人")
             prefs(context).edit().putString(
                 KEY_SPEAKERS,
-                File(packDir(context), "speakers.txt").readLines()
-                    .map { it.trim() }.filter { it.isNotEmpty() }.joinToString(",")
+                speakersFile.readLines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(",")
             ).apply()
             NeuralTts.invalidate("aishell3")
-            state = DownloadState(downloading = false, progress = 100, done = true)
+            state = DownloadState(downloading = false, progress = 100, done = true,
+                bytes = PACK_BYTES, total = PACK_BYTES)
+            tmp.delete()
         } catch (e: Throwable) {
             tmp.delete()
             state = DownloadState(downloading = false, error = e.message ?: "下载失败")
         }
-    }
-
-    private fun downloadFile(dst: File) {
-        val conn = URL(PACK_URL).openConnection() as HttpURLConnection
-        conn.apply {
-            connectTimeout = 20_000
-            readTimeout = 60_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "TianyunReader/1.0")
-        }
-        conn.connect()
-        if (conn.responseCode !in 200..299) {
-            throw IllegalStateException("下载失败：HTTP ${conn.responseCode}")
-        }
-        val total = conn.contentLength.toLong()
-        conn.inputStream.use { input ->
-            FileOutputStream(dst).use { out ->
-                val buf = ByteArray(32 * 1024)
-                var read: Int
-                var soFar = 0L
-                while (input.read(buf).also { read = it } != -1) {
-                    out.write(buf, 0, read)
-                    soFar += read
-                    if (total > 0) {
-                        state = state.copy(progress = (soFar * 90 / total).toInt())
-                    }
-                }
-            }
-        }
-        conn.disconnect()
-    }
-
-    private fun sha256(file: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        BufferedInputStream(file.inputStream()).use { input ->
-            val buf = ByteArray(32 * 1024)
-            var read: Int
-            while (input.read(buf).also { read = it } != -1) md.update(buf, 0, read)
-        }
-        return md.digest().joinToString("") { "%02x".format(it) }
     }
 
     /** 解压 tar.bz2，逐条目校验路径，防目录穿越 */

@@ -91,6 +91,24 @@ class SettingsSheet(
             settings.lineSpacing += 1; refresh(); onChanged()
         }
 
+        // 繁简开关：改完立刻生效，返回阅读页会按新设置重新排版
+        val hanToggle = view.findViewById<TextView>(R.id.hanToggle)
+        fun renderHan() {
+            val on = settings.hanSimplified
+            hanToggle.text = if (on) "已开启" else "已关闭"
+            hanToggle.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor(if (on) "#3E6B5B" else "#B9AE9A"))
+                cornerRadius = 8 * context.resources.displayMetrics.density
+            }
+            hanToggle.setTextColor(Color.WHITE)
+        }
+        hanToggle.setOnClickListener {
+            settings.hanSimplified = !settings.hanSimplified
+            renderHan()
+            onChanged()
+        }
+        renderHan()
+
         refresh()
     }
 }

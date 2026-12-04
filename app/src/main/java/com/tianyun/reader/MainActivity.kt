@@ -30,11 +30,13 @@ import androidx.recyclerview.widget.RecyclerView
 import com.tianyun.reader.data.BookMetaStore
 import com.tianyun.reader.data.BookRepository
 import com.tianyun.reader.data.CommentStore
+import com.tianyun.reader.data.HanziConv
 import com.tianyun.reader.data.ReadSettings
 import com.tianyun.reader.data.store.BookSource
 import com.tianyun.reader.data.store.BookSourceStore
 import com.tianyun.reader.data.store.SearchAggregator
 import com.tianyun.reader.data.store.StoreBook
+import com.tianyun.reader.data.store.StoreCache
 import com.tianyun.reader.data.store.StoreDownloader
 import com.tianyun.reader.data.store.SearchOutcome
 import com.tianyun.reader.data.store.SourceKind
@@ -104,7 +106,15 @@ class MainActivity : AppCompatActivity() {
     private var inStore = false
     private var storeBooks: List<StoreBook> = emptyList()
     private var storeOutcome: SearchOutcome? = null
+    private var storeToken = 0
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private val searchDebounce = Runnable { if (inStore) doStoreSearch() else renderShelf() }
 
+    private lateinit var storeCache: StoreCache
+    private val coverPool = Executors.newFixedThreadPool(2) { r ->
+        Thread(r, "store-cover").apply { isDaemon = true }
+    }
+    private val failedCovers = java.util.Collections.synchronizedSet(HashSet<String>())
     private val coverCache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
@@ -119,7 +129,15 @@ class MainActivity : AppCompatActivity() {
         settings = ReadSettings(this)
         meta = BookMetaStore(this)
         sources = BookSourceStore(this)
-        aggregator = SearchAggregator(sources)
+        // 书城书目多是繁体（古登堡中文书），统一转简体再展示，搜「西游记」也能命中「西遊記」
+        aggregator = SearchAggregator(sources) { book ->
+            book.copy(
+                title = HanziConv.simple(this, book.title),
+                author = HanziConv.simple(this, book.author),
+                intro = HanziConv.simple(this, book.intro)
+            )
+        }
+        storeCache = StoreCache(this)
         downloader = StoreDownloader(this)
 
         list = findViewById(R.id.shelfList)
@@ -170,7 +188,9 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
                 query = s?.toString()?.trim().orEmpty()
-                if (inStore) doStoreSearch() else renderShelf()
+                // 书城搜索要联网，输入框每敲一个字就发一轮请求会把线路打爆，做个 450ms 防抖
+                ui.removeCallbacks(searchDebounce)
+                ui.postDelayed(searchDebounce, if (inStore) 450 else 0)
             }
         })
 
@@ -309,34 +329,70 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun doStoreSearch() {
-        storeLoading.visibility = View.VISIBLE
-        storeHint.visibility = View.GONE
-        storeStatus.visibility = View.GONE
+        val token = ++storeToken
+        val q = query
+        val comic = storeComic
+
+        // 先拿本地缓存立刻铺满列表（进书城不再对着转圈等境外接口）
+        val cached = storeCache.load(q, comic, 1)
+        if (cached != null) {
+            showStoreBooks(cached, null)
+            storeStatus.visibility = View.VISIBLE
+            storeStatus.text = "正在刷新…"
+        } else {
+            storeLoading.visibility = View.VISIBLE
+            storeList.visibility = View.GONE
+            storeHint.visibility = View.GONE
+            storeStatus.visibility = View.GONE
+        }
+
         io.execute {
-            val outcome = aggregator.search(query, storeComic)
+            val outcome = aggregator.search(q, comic, 1)
+            // 第一页拿到不少结果时顺手取第二页，用户往下滑就是新书，不用再点一次
+            val page2 = if (outcome.books.size >= 20) {
+                runCatching { aggregator.search(q, comic, 2) }.getOrNull()
+            } else null
             runOnUiThread {
-                if (isFinishing || isDestroyed || !inStore) return@runOnUiThread
+                if (token != storeToken || isFinishing || isDestroyed || !inStore) return@runOnUiThread
                 storeLoading.visibility = View.GONE
                 storeOutcome = outcome
-                storeBooks = outcome.books
-                storeAdapter.submit(storeBooks)
-                val empty = storeBooks.isEmpty()
-                storeList.visibility = if (empty) View.GONE else View.VISIBLE
-                storeHint.visibility = if (empty) View.VISIBLE else View.GONE
-                if (empty) {
-                    storeHint.text = if (outcome.hasError) {
-                        "书源都没返回内容。\n${outcome.results.filter { it.error != null }.joinToString("\n") { "· ${it.source.name}：${it.error}" }}"
-                    } else {
-                        "没找到「$query」。换个词，或在「源」里添加更多书源。"
+
+                val merged = if (page2 != null && page2.books.isNotEmpty()) {
+                    (outcome.books + page2.books).distinctBy { it.key }
+                } else outcome.books
+
+                if (outcome.books.isNotEmpty()) {
+                    storeCache.save(q, comic, 1, outcome.books)
+                    if (page2 != null && page2.books.isNotEmpty()) {
+                        storeCache.save(q, comic, 2, page2.books)
                     }
                 }
-                if (outcome.hasError && storeBooks.isNotEmpty()) {
+                showStoreBooks(merged, outcome)
+
+                if (outcome.hasError && merged.isNotEmpty()) {
                     val failed = outcome.results.count { it.error != null }
                     storeStatus.text = "$failed 个书源失败，其余结果已显示（点这里看详情）"
                     storeStatus.visibility = View.VISIBLE
                     storeStatus.setOnClickListener { showOutcomeDialog() }
                 }
             }
+        }
+    }
+
+    /** 列表渲染 + 空态文案（缓存和网络结果共用同一套逻辑） */
+    private fun showStoreBooks(books: List<StoreBook>, outcome: SearchOutcome?) {
+        storeBooks = books
+        storeAdapter.submit(books)
+        val empty = books.isEmpty()
+        storeList.visibility = if (empty) View.GONE else View.VISIBLE
+        storeHint.visibility = if (empty) View.VISIBLE else View.GONE
+        if (!empty) return
+        storeHint.text = when {
+            outcome == null -> "没有找到「$query」。换个词，或在「源」里添加更多书源。"
+            outcome.hasError -> "书源都没返回内容。\n" +
+                outcome.results.filter { it.error != null }
+                    .joinToString("\n") { "· ${it.source.name}：${it.error}" }
+            else -> "没有找到「$query」。换个词，或在「源」里添加更多书源。"
         }
     }
 
@@ -715,11 +771,32 @@ class MainActivity : AppCompatActivity() {
         }
         iv.setImageBitmap(null)
         iv.setColorFilter(colorFor(url))
-        io.execute {
-            val bmp = try {
-                URL(url).openStream().use { BitmapFactory.decodeStream(it) }
-            } catch (e: Exception) { null }
-            if (bmp != null) coverCache.put(url, bmp)
+        if (failedCovers.contains(url)) return
+
+        val disk = coverFile(url)
+        coverPool.execute {
+            val bmp = if (disk.exists()) {
+                BitmapFactory.decodeFile(disk.absolutePath)
+            } else {
+                try {
+                    val conn = URL(url).openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 6_000
+                    conn.readTimeout = 8_000
+                    conn.setRequestProperty("User-Agent", "TianyunReader/0.6")
+                    conn.inputStream.use { input ->
+                        val bytes = input.readBytes()
+                        // 封面存盘，下次进书城不用再向境外服务器要图
+                        runCatching {
+                            disk.parentFile?.mkdirs()
+                            disk.writeBytes(bytes)
+                        }
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            if (bmp == null) failedCovers.add(url) else coverCache.put(url, bmp)
             runOnUiThread {
                 if (iv.getTag(R.id.storeCover) == url && bmp != null) {
                     iv.colorFilter = null
@@ -728,6 +805,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun coverFile(url: String): File =
+        File(File(cacheDir, "covers"), "${url.hashCode().toLong().and(0xFFFFFFFFL).toString(16)}.img")
 
     // ---------- Adapter：书架 ----------
 

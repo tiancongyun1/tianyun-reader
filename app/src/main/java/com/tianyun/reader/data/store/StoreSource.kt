@@ -7,6 +7,10 @@ interface StoreSource {
     /** 搜索；comic=true 时只返回漫画类书目 */
     fun search(query: String, comic: Boolean): List<StoreBook>
 
+    /** 分页搜索；不支持分页的源只保证第 1 页有内容，其余返回空 */
+    fun searchPage(query: String, comic: Boolean, page: Int): List<StoreBook> =
+        if (page <= 1) search(query, comic) else emptyList()
+
     /** 下载某本书的字节流 */
     fun download(book: StoreBook): ByteArray
 }

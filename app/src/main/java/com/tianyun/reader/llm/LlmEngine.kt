@@ -32,37 +32,35 @@ object LlmEngine {
 
     val ready: Boolean get() = engine != null
 
-    /** 内存不足时如实告知，不硬跑 OOM */
-    fun memoryWarning(context: Context): String {
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            ?: return ""
-        val info = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(info)
-        return if (info.availMem < 3L * 1024 * 1024 * 1024) {
-            "当前可用内存 ${info.availMem / 1024 / 1024}MB，低于建议的 3GB。" +
-                "端侧模型加载可能失败或与听书冲突，建议关闭其他应用后再试。"
-        } else ""
-    }
+    /** 当前加载的模型 id（换档后要重新 initialize） */
+    @Volatile
+    var loadedSpecId: String = ""
+        private set
 
     /** 阻塞调用，后台线程执行 */
     @Synchronized
     fun initialize(context: Context): Boolean {
-        if (engine != null) return true
-        val file = LlmModelStore.modelFile(context)
-        if (!file.exists()) {
+        val spec = LlmModelStore.readySpec(context)
+        if (spec == null) {
             lastError = "模型未下载"
             return false
         }
+        // 用户换档（0.6B ↔ 1.7B）后，老引擎加载的是别的文件，必须重开
+        if (engine != null && loadedSpecId == spec.id) return true
+        if (engine != null) close()
+        val file = LlmModelStore.file(context, spec)
         return try {
             val config = EngineConfig(
                 modelPath = file.absolutePath,
                 backend = Backend.CPU(),
                 cacheDir = context.cacheDir.absolutePath,
-                maxNumTokens = 2048
+                // 3000 字摘要输入约 2000+ token，2048 会把输入截掉，留到 3072
+                maxNumTokens = 3072
             )
             val e = Engine(config)
             e.initialize()
             engine = e
+            loadedSpecId = spec.id
             lastError = ""
             true
         } catch (t: Throwable) {
@@ -109,5 +107,6 @@ object LlmEngine {
     fun close() {
         engine?.close()
         engine = null
+        loadedSpecId = ""
     }
 }

@@ -104,7 +104,12 @@ class BookSourceStore(context: Context) {
     companion object {
         private const val KEY = "sources_v1"
 
-        /** 内置公版源，全部是明确授权/公有领域，不含任何第三方小说站 */
+        /**
+         * 内置公版源，全部是明确授权/公有领域，不含任何第三方小说站。
+         *
+         * 2026-12 实测移除了原来的「文渊阁 OPDS」：域名已停止响应（TLS 直接断开），
+         * 留着只会让每次进书城多等一个超时。用户要 OPDS 可以自己加，地址不写死。
+         */
         fun builtins(): List<BookSource> = listOf(
             BookSource(
                 id = "builtin_gutenberg",
@@ -114,14 +119,6 @@ class BookSourceStore(context: Context) {
                 priority = 0,
                 builtin = true
             ),
-            BookSource(
-                id = "builtin_wenyuan",
-                name = "文渊阁 · 中文公版 OPDS",
-                kind = SourceKind.OPDS,
-                url = "https://wenyuange.org/opds/",
-                priority = 1,
-                builtin = true
-            )
         )
     }
 }

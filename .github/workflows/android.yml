@@ -5,6 +5,10 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+# 发 Release 需要写权限
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -79,12 +83,37 @@ jobs:
           ls -lh "$GITHUB_WORKSPACE/app/src/main/assets/ambience" || true
           echo "::endgroup::"
 
-      - name: 构建 Debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      # 固定签名：每次用同一把证书，手机才能覆盖升级而不是要求先卸载
+      - name: 构建 Release APK（固定签名）
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: 改名并校验签名
+        run: |
+          set -e
+          APK=app/build/outputs/apk/release/app-release.apk
+          ls -lh "$APK"
+          cp "$APK" app/build/outputs/apk/release/tianyun-reader.apk
+          echo "::group::签名证书指纹"
+          BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs \
+            app/build/outputs/apk/release/tianyun-reader.apk | head -8
+          echo "::endgroup::"
 
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v4
         with:
-          name: tianyun-reader-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: tianyun-reader-release
+          path: app/build/outputs/apk/release/tianyun-reader.apk
           retention-days: 30
+
+      # 手机直接下载的固定直链（无需登录、永远指向最新版）：
+      # https://github.com/tiancongyun1/tianyun-reader/releases/latest/download/tianyun-reader.apk
+      - name: 发布到 GitHub Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="v$(date +%Y.%m.%d)-${GITHUB_RUN_NUMBER}"
+          NOTES="自动构建，固定签名，可直接覆盖安装。手机下载：https://github.com/tiancongyun1/tianyun-reader/releases/latest/download/tianyun-reader.apk"
+          gh release create "$TAG" app/build/outputs/apk/release/tianyun-reader.apk --title "天云书房 $TAG" --notes "$NOTES" --latest

@@ -27,6 +27,11 @@ class ReadSettings(context: Context) {
         get() = prefs.getInt(KEY_FONT, 0)
         set(value) = prefs.edit().putInt(KEY_FONT, value.coerceIn(0, 1)).apply()
 
+    /** 繁体自动转简体：古登堡的中文书大多是繁体，读起来费劲，默认开 */
+    var hanSimplified: Boolean
+        get() = prefs.getBoolean(KEY_HAN_SIMPLIFIED, true)
+        set(value) = prefs.edit().putBoolean(KEY_HAN_SIMPLIFIED, value).apply()
+
     var ttsSpeed: Float
         get() = prefs.getFloat(KEY_TTS_SPEED, 1.0f)
         set(value) = prefs.edit().putFloat(KEY_TTS_SPEED, value.coerceIn(0.5f, 2.0f)).apply()
@@ -98,6 +103,7 @@ class ReadSettings(context: Context) {
         private const val KEY_LINE_SPACING = "line_spacing"
         private const val KEY_THEME = "theme"
         private const val KEY_FONT = "font"
+        private const val KEY_HAN_SIMPLIFIED = "han_simplified"
         private const val KEY_TTS_SPEED = "tts_speed"
         private const val KEY_TTS_VOICE = "tts_voice"
         private const val KEY_TTS_DIALOGUE = "tts_dialogue"

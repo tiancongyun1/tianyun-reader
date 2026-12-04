@@ -35,7 +35,15 @@ class VoiceLibraryActivity : AppCompatActivity() {
             val s = VoicePackStore.state
             if (s.downloading) {
                 progressBar.progress = s.progress
-                statusText.text = "下载语音包… ${s.progress}%"
+                val mb = s.bytes / 1024 / 1024
+                val speed = when {
+                    s.speed >= 1024 * 1024 -> "%.1f MB/s".format(s.speed / 1024.0 / 1024)
+                    s.speed >= 1024 -> "%.0f KB/s".format(s.speed / 1024.0)
+                    else -> ""
+                }
+                statusText.text = "下载语音包… ${s.progress}% · $mb MB" +
+                    (if (speed.isNotEmpty()) " · $speed" else "") +
+                    (if (s.source.isNotEmpty()) " · ${s.source}" else "")
                 handler.postDelayed(this, 200)
             } else if (s.error.isNotEmpty()) {
                 statusText.text = "下载失败：${s.error}"
