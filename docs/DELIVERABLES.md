@@ -5,8 +5,8 @@
 | 项 | 值 |
 |---|---|
 | 版本 | `0.6.2-stage5-6`（versionCode 13） |
-| 构建 | GitHub Actions run **47353441891**，结论 success，commit `a21ca6ad` |
-| 体积 | **125,712,880 字节 ≈ 119.9 MiB（约 126 MB）**，SHA-256 `9af53e85…0867d` |
+| 构建 | GitHub Actions run **47512537570**，结论 success，commit `db17b7b5` |
+| 体积 | **156,803,839 字节 ≈ 149.6 MiB（约 157 MB）**，SHA-256 `a83c928f…531a8be` |
 | 手机固定直链 | https://github.com/tiancongyun1/tianyun-reader/releases/latest/download/tianyun-reader.apk |
 | 国内加速直链 | https://gh-proxy.com/https://github.com/tiancongyun1/tianyun-reader/releases/latest/download/tianyun-reader.apk |
 | 签名 | 固定证书 `keystore/tianyun.p12`（CN=Tianyun Reader），release/debug 同一把，**此版本起可覆盖升级** |
@@ -71,7 +71,7 @@
 
 | 资源 | 大小 | 校验 | 入口 | 首选线路 |
 |---|---|---|---|---|
-| AIShell3 语音包 | 31,559,701 字节 | SHA-256 `ab468db3…c6ec1` | 听书面板 → 音色库 | gh-proxy → ghfast → GitHub |
+| AIShell3 语音包 | 约 35MB（随 APK 内置） | SHA-256 `ab468db3…c6ec1`（构建时校验） | 听书面板 → 音色库，开箱即用 | 无需下载；「恢复/重装」走本地资源 |
 | 轻量 Qwen3-0.6B INT4 | 343,490,560 字节 | SHA-256 `bf1aba9c…83e0` | 阅读页 → ✦ AI | hf-mirror → HuggingFace |
 | 标准 Qwen3-1.7B INT4 | 977,184,032 字节 | SHA-256 `2a72330b…c5de8` | 阅读页 → ✦ AI | hf-mirror → HuggingFace |
 
