@@ -88,12 +88,16 @@ class ParagraphAdapter(
             holder.text.setPadding(0, 0, 0, 0)
         }
 
+        // 没写过的段落不显示气泡（用户定位是"私人想法记录"，干净优先）；
+        // 写入口保留在长按菜单的「写段评」，功能没少
         val count = counts[position] ?: 0
-        holder.bubble.text = if (count > 0) "评 $count" else "＋评"
-        holder.bubble.setTextColor(if (count > 0) bubbleTextColor else withAlpha(bubbleTextColor, 0.55f))
-        // 用代码画圆角气泡：直接 setBackgroundColor 会把圆角和描边一起抹掉，变成方块
-        holder.bubble.background = roundedBubble(holder, bubbleBg)
-        holder.bubble.setOnClickListener { onBubbleClick(position) }
+        holder.bubble.visibility = if (count > 0) View.VISIBLE else View.GONE
+        if (count > 0) {
+            holder.bubble.text = "评 $count"
+            holder.bubble.setTextColor(bubbleTextColor)
+            holder.bubble.background = roundedBubble(holder, bubbleBg)
+            holder.bubble.setOnClickListener { onBubbleClick(position) }
+        }
         // 单击正文 = 唤出/收起顶栏与底部工具栏（微信读书、番茄小说都是这个交互）
         holder.text.setOnClickListener { onTextClick() }
         // 长按给三个明确入口：段评 / 解释生词 / 书签（不偷偷替换原功能）

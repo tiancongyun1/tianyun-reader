@@ -68,6 +68,30 @@ jobs:
             cp "$pkg"/phone.fst "$dst/phone.fst" 2>/dev/null || true
             echo "--- $pkg 内容 ---"; ls -lh "$pkg"
           done
+          echo "::endgroup::"
+
+          echo "::group::AIShell3 多说话人音色包（随包内置，免下载）"
+          cd /tmp
+          PACK=vits-icefall-zh-aishell3
+          if curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o "$PACK.tar.bz2" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$PACK.tar.bz2"; then
+            echo "ab468db3a3308cdd861495e0db2f25d79418a0c00639f74944c7cdf5dd8c6ec1  $PACK.tar.bz2" | sha256sum -c -
+            tar -xjf "$PACK.tar.bz2"
+            SRCDIR=$(find /tmp -maxdepth 2 -type d -name "$PACK" | head -1)
+            DST="$GITHUB_WORKSPACE/app/src/main/assets/tts/aishell3"
+            if [ -n "$SRCDIR" ] && [ -s "$SRCDIR/model.onnx" ]; then
+              mkdir -p "$DST"
+              cp -r "$SRCDIR"/. "$DST"/
+              ls -lh "$DST" | head -20
+              test -s "$DST/speakers.txt" || echo "speakers.txt 缺失，应用内会提示恢复/重下载"
+            else
+              echo "未找到解压目录，降级为应用内在线下载"
+            fi
+          else
+            echo "音色包下载失败：应用内保留在线下载通道，不阻断构建"
+          fi
+          echo "::endgroup::"
+
           du -sh "$GITHUB_WORKSPACE/app/src/main/assets/tts"
           echo "::endgroup::"
 

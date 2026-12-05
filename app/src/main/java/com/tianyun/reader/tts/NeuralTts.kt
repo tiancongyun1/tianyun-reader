@@ -21,6 +21,8 @@ import java.io.File
 object NeuralTts {
 
     private const val STAMP = "installed_v2"
+    /** 随 APK 内置的 174 音色包：单独一个戳，老用户升级后只多拷 31MB，不重拷基础模型 */
+    private const val PACK_STAMP = "aishell3_bundled_v1"
     private val engines = HashMap<String, OfflineTts>()
 
     @Volatile
@@ -31,8 +33,24 @@ object NeuralTts {
 
     fun voiceDir(context: Context, voice: Voice): File = File(rootDir(context), voice.model)
 
+    /** 随包音色：资源在就释放到私有目录；已经完整则零成本返回 */
+    fun installBundledVoicePack(context: Context): Boolean {
+        if (voicePackReady(context)) return true
+        if (context.assets.list("tts/aishell3")?.contains("model.onnx") != true) return false
+        val stamp = File(rootDir(context), PACK_STAMP)
+        if (!stamp.exists()) {
+            runCatching {
+                copyAssetDir(context.assets, "tts/aishell3", File(rootDir(context), "aishell3"))
+                stamp.writeText("ok")
+            }
+        }
+        return voicePackReady(context)
+    }
+
     /** 首次启动把内置模型从 assets 释放到私有目录；已释放过则直接返回 */
     fun install(context: Context): Boolean {
+        // 老版本升级时基础模型已在，但新增的随包音色还没落地，所以先试一次（失败不影响主流程）
+        runCatching { installBundledVoicePack(context) }
         val root = rootDir(context)
         val stamp = File(root, STAMP)
         // 已经完整就什么都不做（第二次进听书不会被 65MB 拷贝拖慢）

@@ -65,19 +65,34 @@ class ReadSettings(context: Context) {
         get() = prefs.getInt(KEY_SHELF_SORT, 0)
         set(value) = prefs.edit().putInt(KEY_SHELF_SORT, value.coerceIn(0, 2)).apply()
 
-    /** 漫画阅读模式（每本书记忆）：ltr/rtl/vertical/webtoon/double */
-    fun comicMode(bookId: String): String =
-        prefs.getString("comic_mode_$bookId", "ltr") ?: "ltr"
+    /** 漫画阅读模式（每本书记忆）：每本书的值优先；没设置过的新书用全局默认，默认再没有才 ltr */
+    fun comicMode(bookId: String): String {
+        val own = prefs.getString("comic_mode_$bookId", null)
+        if (!own.isNullOrEmpty()) return own
+        return prefs.getString(KEY_COMIC_DEFAULT_MODE, null) ?: "ltr"
+    }
 
     fun setComicMode(bookId: String, mode: String) =
         prefs.edit().putString("comic_mode_$bookId", mode).apply()
 
-    /** 漫画滤镜（每本书记忆）：0=原图 1=灰度 2=反色 */
-    fun comicFilter(bookId: String): Int =
-        prefs.getInt("comic_filter_$bookId", 0)
+    /** 全局默认阅读模式：设过一次后，以后每本新书都从这里起步（Mihon 的"默认+覆盖"两层结构） */
+    fun setComicDefaultMode(mode: String) =
+        prefs.edit().putString(KEY_COMIC_DEFAULT_MODE, mode).apply()
+
+    fun comicDefaultMode(): String =
+        prefs.getString(KEY_COMIC_DEFAULT_MODE, "") ?: ""
+
+    /** 漫画滤镜（每本书记忆）：0=原图 1=灰度 2=反色；新书用全局默认 */
+    fun comicFilter(bookId: String): Int {
+        if (prefs.contains("comic_filter_$bookId")) return prefs.getInt("comic_filter_$bookId", 0)
+        return prefs.getInt(KEY_COMIC_DEFAULT_FILTER, 0)
+    }
 
     fun setComicFilter(bookId: String, filter: Int) =
         prefs.edit().putInt("comic_filter_$bookId", filter.coerceIn(0, 2)).apply()
+
+    fun setComicDefaultFilter(filter: Int) =
+        prefs.edit().putInt(KEY_COMIC_DEFAULT_FILTER, filter.coerceIn(0, 2)).apply()
 
     /** 总段数/总页数：用于书架显示阅读百分比（老数据没有就显示 0，不猜） */
     fun saveProgressTotal(bookId: String, total: Int) =
@@ -110,6 +125,8 @@ class ReadSettings(context: Context) {
         private const val KEY_AMBIENCE = "ambience_enabled"
         private const val KEY_AMBIENCE_VOL = "ambience_volume"
         private const val KEY_SHELF_VIEW = "shelf_view"
+        private const val KEY_COMIC_DEFAULT_MODE = "comic_default_mode"
+        private const val KEY_COMIC_DEFAULT_FILTER = "comic_default_filter"
         private const val KEY_SHELF_SORT = "shelf_sort"
         private const val KEY_PROGRESS = "progress_"
         private const val KEY_PROGRESS_TOTAL = "progress_total_"

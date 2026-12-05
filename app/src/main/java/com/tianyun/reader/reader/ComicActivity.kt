@@ -164,34 +164,57 @@ class ComicActivity : AppCompatActivity() {
         val labels = arrayOf("左 → 右翻页", "右 → 左翻页", "上下翻页", "条漫连续滚动", "双页（左 → 右）", "双页（右 → 左）")
         val keys = arrayOf(MODE_LTR, MODE_RTL, MODE_VERTICAL, MODE_WEBTOON, MODE_DOUBLE, MODE_DOUBLE_RTL)
         val checked = keys.indexOf(mode).coerceAtLeast(0)
+        var picked = mode
         AlertDialog.Builder(this)
             .setTitle("阅读模式")
-            .setSingleChoiceItems(labels, checked) { dialog, which ->
-                dialog.dismiss()
-                if (mode != keys[which]) {
+            // 点选项只选中不关闭，选完再决定"只改这本"还是"以后所有漫画都这样"
+            .setSingleChoiceItems(labels, checked) { _, which -> picked = keys[which] }
+            .setNegativeButton("取消", null)
+            .setPositiveButton("仅本书") { _, _ ->
+                if (mode != picked) {
                     val page = currentPage()
-                    mode = keys[which]
+                    mode = picked
                     settings.setComicMode(bookId, modeKey(mode))
                     applyMode(page)
                 }
             }
-            .setNegativeButton("取消", null)
+            .setNeutralButton("设为默认") { _, _ ->
+                if (mode != picked) {
+                    val page = currentPage()
+                    mode = picked
+                    settings.setComicMode(bookId, modeKey(mode))
+                    applyMode(page)
+                }
+                settings.setComicDefaultMode(modeKey(mode))
+                toast("已设为所有漫画的默认模式，新书打开就是你选的这个")
+            }
             .show()
     }
 
     private fun showFilterDialog() {
         val labels = arrayOf("原图", "灰度", "反色")
+        var picked = filter
         AlertDialog.Builder(this)
             .setTitle("滤镜")
-            .setSingleChoiceItems(labels, filter) { dialog, which ->
-                dialog.dismiss()
-                filter = which
+            .setSingleChoiceItems(labels, filter) { _, which -> picked = which }
+            .setNegativeButton("取消", null)
+            .setPositiveButton("仅本书") { _, _ ->
+                filter = picked
                 settings.setComicFilter(bookId, filter)
                 adapter?.setFilter(filter)
             }
-            .setNegativeButton("取消", null)
+            .setNeutralButton("设为默认") { _, _ ->
+                filter = picked
+                settings.setComicFilter(bookId, filter)
+                settings.setComicDefaultFilter(filter)
+                adapter?.setFilter(filter)
+                toast("已设为所有漫画的默认滤镜")
+            }
             .show()
     }
+
+    private fun toast(text: String) =
+        android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_SHORT).show()
 
     // ---------- 手势 ----------
 

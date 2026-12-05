@@ -49,7 +49,7 @@ class VoiceLibraryActivity : AppCompatActivity() {
                 statusText.text = "下载失败：${s.error}"
                 refreshReady()
             } else if (s.done) {
-                statusText.text = "已下载 174 种音色"
+                statusText.text = "174 种音色已就绪"
                 refreshReady()
             }
         }
@@ -73,7 +73,7 @@ class VoiceLibraryActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         container.addView(heading("音色库 · 174 种声音"))
-        container.addView(note("APK 只带 2 个基础音色。下载 AIShell3 语音包（约 30MB）后即可切换 174 个说话人。每个声音已按 AISHELL-3 官方标注生成「青年女声·北方」这类标签，无需逐个盲听；标签只说明年龄/性别/口音，具体角色感请试听确认。"))
+        container.addView(note("APK 已内置 AIShell3 语音包（约 30MB），开箱即用，174 个说话人无需下载。下面的按钮只在想重装/修复时用。每个声音已按 AISHELL-3 官方标注生成「青年女声·北方」这类标签，无需逐个盲听；标签只说明年龄/性别/口音，具体角色感请试听确认。"))
 
         statusText = TextView(this).apply {
             textSize = 16f; setTextColor(0xFF2E4A36.toInt())
@@ -88,7 +88,7 @@ class VoiceLibraryActivity : AppCompatActivity() {
         }
         container.addView(progressBar)
 
-        val downloadBtn = Button(this).apply { text = "下载 174 音色语音包" }
+        val downloadBtn = Button(this).apply { text = "恢复/重装 174 音色包" }
         downloadBtn.setOnClickListener {
             executor.execute { VoicePackStore.download(this) }
             handler.post(poll)
@@ -99,7 +99,7 @@ class VoiceLibraryActivity : AppCompatActivity() {
         deleteBtn.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("删除语音包？")
-                .setMessage("删除后角色映射也会清空，基础音色不受影响。")
+                .setMessage("删除可释放约 33MB，角色映射也会清空；以后点「恢复/重装」可从 APK 本地还原，不耗流量。")
                 .setPositiveButton("删除") { _, _ ->
                     VoicePackStore.delete(this)
                     refreshReady()
@@ -115,7 +115,7 @@ class VoiceLibraryActivity : AppCompatActivity() {
         autoBtn.setOnClickListener {
             val speakers = VoicePackStore.speakers(this@VoiceLibraryActivity)
             if (speakers.isEmpty()) {
-                Toast.makeText(this, "请先下载语音包", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "先点「恢复/重装」让音色包就绪", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             val (main, dialogue) = SpeakerLabels.autoAssign(this, speakers)
@@ -129,16 +129,21 @@ class VoiceLibraryActivity : AppCompatActivity() {
         container.addView(rolesBox)
 
         setContentView(scroll)
+        // 老用户升级后随包音色可能还没落地：先在后台释放，再刷状态
+        executor.execute {
+            NeuralTts.installBundledVoicePack(this)
+            runOnUiThread { refreshReady() }
+        }
         refreshReady()
         if (VoicePackStore.state.downloading) handler.post(poll)
     }
 
     private fun refreshReady() {
         val ready = NeuralTts.voicePackReady(this)
-        statusText.text = if (ready) "已下载 174 种音色" else "未下载 · 当前用内置音色"
+        statusText.text = if (ready) "已内置 174 种音色（无需下载）" else "音色包不可用 · 点下方按钮从 APK 恢复或重新下载"
         rolesBox.removeAllViews()
         if (!ready) {
-            rolesBox.addView(note("下载语音包后才能试听和映射角色。"))
+            rolesBox.addView(note("点「恢复/重装」让音色包就绪后，就能试听和映射角色。"))
             return
         }
         val speakers = VoicePackStore.speakers(this)

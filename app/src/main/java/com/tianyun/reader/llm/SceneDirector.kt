@@ -25,14 +25,16 @@ object SceneDirector {
     data class Plan(
         val from: Int,
         val to: Int,
-        val scenes: Map<Int, String>,     // index -> battle/market/rain/none
+        val scenes: Map<Int, String>,     // index -> battle/market/rain/wind/none
         val genders: Map<Int, Char>,      // index -> 'm' / 'f'
+        val roles: Map<Int, String>,      // index -> 角色名（批内一致、跨批沿用）
         val batches: Int,
         val seconds: Int
     ) {
         val sceneCount: Int get() = scenes.count { it.value != "none" }
         val maleCount: Int get() = genders.count { it.value == 'm' }
         val femaleCount: Int get() = genders.count { it.value == 'f' }
+        val roleCount: Int get() = roles.values.distinct().count { it.isNotEmpty() }
     }
 
     private const val BATCH = 8
@@ -42,7 +44,10 @@ object SceneDirector {
         Thread(r, "tianyun-scene").apply { isDaemon = true }
     }
 
-    private val lineRegex = Regex("""(\d{1,2})\s*[.、,:：]?\s*([bmrnu])\s*([mfu\-])""", RegexOption.IGNORE_CASE)
+    private val lineRegex = Regex(
+        """(\d{1,2})\s*[.、,:：]?\s*([bmrnuw])\s*([mfu\-])(?:\s+([^\s\d]{1,6}))?""",
+        RegexOption.IGNORE_CASE
+    )
 
     /**
      * 分析 [from, from+count) 区间（最多 48 段）。
@@ -76,20 +81,27 @@ object SceneDirector {
             val startedAt = System.currentTimeMillis()
             val scenes = LinkedHashMap<Int, String>()
             val genders = LinkedHashMap<Int, Char>()
+            val roles = LinkedHashMap<Int, String>()
+            // 跨批沿用：上一批认出的角色写进下一批提示词，避免同一个人在不同批次换名字
+            val known = LinkedHashMap<String, Char>()
             val batches = targets.chunked(BATCH)
             var parsedBatches = 0
             batches.forEachIndexed { batchIndex, batch ->
                 onProgress(batchIndex, batches.size)
-                val prompt = buildPrompt(batch.map { paragraphs[it] })
+                val prompt = buildPrompt(batch.map { paragraphs[it] }, known)
                 // 8 行输出约 30 token，给 96 留余量又不至于让模型啰嗦
                 val answer = LlmEngine.ask(prompt, maxTokens = 96) ?: return@forEachIndexed
                 val hits = parse(answer, batch.size)
                 if (hits.isNotEmpty()) {
                     parsedBatches++
-                    hits.forEach { (local, pair) ->
+                    hits.forEach { (local, hit) ->
                         val absolute = batch[local]
-                        scenes[absolute] = pair.first
-                        if (pair.second == 'm' || pair.second == 'f') genders[absolute] = pair.second
+                        scenes[absolute] = hit.first
+                        if (hit.second == 'm' || hit.second == 'f') genders[absolute] = hit.second
+                        if (hit.third.isNotEmpty()) {
+                            roles[absolute] = hit.third
+                            if (hit.second == 'm' || hit.second == 'f') known[hit.third] = hit.second
+                        }
                     }
                 }
             }
@@ -109,6 +121,7 @@ object SceneDirector {
                     to = targets.last(),
                     scenes = scenes,
                     genders = genders,
+                    roles = roles,
                     batches = batches.size,
                     seconds = seconds
                 ),
@@ -117,19 +130,26 @@ object SceneDirector {
         }
     }
 
-    private fun buildPrompt(paragraphs: List<String>): String = buildString {
-        append("判断下面这部小说的连续段落。每段输出一行：「序号 场景 说话人性别」。\n")
-        append("场景：b=打斗或枪战，m=集市或街市，r=下雨，n=其他。\n")
-        append("性别：这段有引号对白时写 m=男声 或 f=女声，没有对白或看不出写 u。\n")
-        append("只输出这些行，不要解释，不要写别的字。示例：\n1 n u\n2 b f\n\n")
+    private fun buildPrompt(paragraphs: List<String>, known: Map<String, Char>): String = buildString {
+        append("判断下面这部小说的连续段落。每段输出一行：「序号 场景 性别 角色」。\n")
+        append("场景：b=打斗或枪战，m=集市，r=下雨，w=刮风，n=其他。\n")
+        append("性别：有引号对白时写 m（男）或 f（女），没有对白或看不出写 u。\n")
+        append("角色：有对白写一个不超过4个字的角色名或身份（如 林动/掌柜/青檀）；")
+        append("「他/她/那人」等指代要沿用上文的角色名，不要新编；看不出写 -。\n")
+        if (known.isNotEmpty()) {
+            append("已认出的角色，请沿用名字和性别：")
+            append(known.entries.joinToString("、") { "${it.key}(${if (it.value == 'f') "女" else "男"})" })
+            append('\n')
+        }
+        append("只输出这些行，不要解释，不要写别的字。示例：\n1 n u -\n2 b f 青檀\n\n")
         paragraphs.forEachIndexed { i, text ->
             append(i + 1).append(". ").append(text.trim().take(160)).append('\n')
         }
     }
 
-    /** 解析模型输出；返回 本地序号(0-based) -> (场景, 性别) */
-    private fun parse(answer: String, size: Int): Map<Int, Pair<String, Char>> {
-        val out = LinkedHashMap<Int, Pair<String, Char>>()
+    /** 解析模型输出；返回 本地序号(0-based) -> (场景, 性别, 角色名) */
+    private fun parse(answer: String, size: Int): Map<Int, Triple<String, Char, String>> {
+        val out = LinkedHashMap<Int, Triple<String, Char, String>>()
         lineRegex.findAll(answer).forEach { m ->
             val n = m.groupValues[1].toIntOrNull() ?: return@forEach
             if (n !in 1..size) return@forEach
@@ -137,10 +157,12 @@ object SceneDirector {
                 "b" -> "battle"
                 "m" -> "market"
                 "r" -> "rain"
+                "w" -> "wind"
                 else -> "none"
             }
             val gender = m.groupValues[3].lowercase().firstOrNull() ?: 'u'
-            out[n - 1] = scene to gender
+            val role = m.groupValues.getOrNull(4)?.trim()?.trim('。', '，', '、') ?: ""
+            out[n - 1] = Triple(scene, gender, if (role == "-") "" else role)
         }
         return out
     }

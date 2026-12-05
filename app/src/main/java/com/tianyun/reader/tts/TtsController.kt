@@ -2,6 +2,8 @@ package com.tianyun.reader.tts
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
@@ -50,6 +52,32 @@ object TtsController {
     private val pipeline = SpeechPipeline()
     private var worker: Thread? = null
 
+    // 音频焦点：来电话/别的 App 出声时暂停，拔耳机也走这条，不抢焦点
+    private var audioManager: AudioManager? = null
+    private var focusRequest: AudioFocusRequest? = null
+    @Volatile private var transientPause = false
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                if (transientPause && running) {
+                    transientPause = false
+                    resume()
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                transientPause = false
+                if (running && !halted) pause()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                if (running && !halted) {
+                    transientPause = true
+                    pause()
+                }
+            }
+        }
+    }
+
     private var paragraphs: List<String> = emptyList()
     private var index = 0
     private var voice = Voice.CHAOWEN
@@ -60,6 +88,9 @@ object TtsController {
     @Volatile
     private var scenePlan: SceneDirector.Plan? = null
     private val genderVoices = HashMap<Char, Voice>()
+    /** 角色名 -> 音色：一次分析内同角色始终同声；用户自己命名的角色卡优先 */
+    private val roleVoices = HashMap<String, Voice>()
+    private val usedVoiceKeys = HashSet<String>()
 
     var bookPath: String = ""
         private set
@@ -89,6 +120,7 @@ object TtsController {
     fun play(context: Context, path: String, title: String, texts: List<String>, from: Int) {
         if (texts.isEmpty()) return
         appContext = context.applicationContext
+        requestFocus()
 
         if (running && bookPath == path && paragraphs.size == texts.size) {
             if (halted) {
@@ -104,6 +136,8 @@ object TtsController {
         if (bookPath != path) {
             scenePlan = null
             genderVoices.clear()
+            roleVoices.clear()
+            usedVoiceKeys.clear()
         }
         bookPath = path
         bookTitle = title
@@ -232,7 +266,11 @@ object TtsController {
         if (!dialogueMode) return voice
         // AI 判出这段对白是男是女：按性别换声音，比"对白统一一个音色"更接近分角色
         if (isDialogue) {
-            val gender = scenePlan?.genders?.get(paragraph)
+            val plan = scenePlan
+            val gender = plan?.genders?.get(paragraph)
+            val role = plan?.roles?.get(paragraph).orEmpty()
+            // 先查角色：林动第一次出现分配一个音色，之后再开口还是同一个
+            if (role.isNotEmpty()) voiceForRole(role, gender ?: 'u')?.let { return it }
             if (gender != null) voiceForGender(gender)?.let { return it }
         }
         if (!voice.builtIn && voice.model == "aishell3") {
@@ -269,14 +307,47 @@ object TtsController {
         return picked
     }
 
+    /**
+     * 按角色分配音色（滚动机制，不预扫全书）：
+     * 1) 用户在音色库里手动命名的角色卡最优先；
+     * 2) 自动分配时尽量挑一个"还没被别的角色占用"的同性别音色，避免两个人一个声；
+     * 3) 没有语音包时只有内置男女声，只能按性别分，这是硬件上限。
+     */
+    private fun voiceForRole(role: String, gender: Char): Voice? {
+        val ctx = appContext ?: return null
+        val own = VoicePackStore.roleSids(ctx)[role]
+        if (own != null) VoicePackStore.voiceFor(ctx, own)?.let { return it }
+        roleVoices[role]?.let { return it }
+
+        var picked: Voice? = null
+        if (NeuralTts.voicePackReady(ctx)) {
+            val speakers = VoicePackStore.speakers(ctx)
+            val want = if (gender == 'f') "female" else if (gender == 'm') "male" else null
+            val idxs = if (want == null) speakers.indices.toList()
+                else SpeakerLabels.filter(ctx, speakers, gender = want)
+            // 先找没被占用的；被占满了就退回同性别复用（总比不读强）
+            val voices = idxs.mapNotNull { VoicePackStore.voiceFor(ctx, it) }
+            picked = voices.firstOrNull { it.key !in usedVoiceKeys }
+                ?: voices.firstOrNull()
+        } else {
+            picked = if (gender == 'f') Voice.XIAOYA else Voice.CHAOWEN
+        }
+        if (picked == null) return null
+        roleVoices[role] = picked
+        usedVoiceKeys.add(picked.key)
+        return picked
+    }
+
     /** 应用 AI 场景分析结果（来自 AiSheet），下一次朗读生效 */
     fun applyScenePlan(plan: SceneDirector.Plan) {
         scenePlan = plan
         genderVoices.clear()
+        roleVoices.clear()
+        usedVoiceKeys.clear()
         publish {
             it.copy(
-                message = "已应用 AI 场景：识别出 ${plan.sceneCount} 段环境声、" +
-                    "男声对白 ${plan.maleCount} 段、女声对白 ${plan.femaleCount} 段"
+                message = "已应用 AI 场景：${plan.sceneCount} 段环境声、${plan.roleCount} 个角色、" +
+                    "男声 ${plan.maleCount} 段、女声 ${plan.femaleCount} 段"
             )
         }
     }
@@ -284,6 +355,8 @@ object TtsController {
     fun clearScenePlan() {
         scenePlan = null
         genderVoices.clear()
+        roleVoices.clear()
+        usedVoiceKeys.clear()
     }
 
     fun scenePlan(): SceneDirector.Plan? = scenePlan
@@ -298,6 +371,7 @@ object TtsController {
     }
 
     private fun finish() {
+        abandonFocus()
         running = false
         halted = false
         AmbiencePlayer.stop()
@@ -311,6 +385,7 @@ object TtsController {
     }
 
     private fun fail(message: String) {
+        abandonFocus()
         running = false
         halted = false
         AmbiencePlayer.stop()
@@ -391,6 +466,7 @@ object TtsController {
     }
 
     fun stop() {
+        abandonFocus()
         shutdownLoop()
         AmbiencePlayer.stop()
         publish {
@@ -410,6 +486,51 @@ object TtsController {
         if (t != null && t.isAlive) {
             runCatching { t.join(600) }
         }
+    }
+
+    /**
+     * 请求音频焦点。申请被拒也照常读（有些定制系统会误拒），但后续系统发来的
+     * LOSS 事件仍会让我们暂停；这样既不误伤正常播放，也不跟别的 App 抢。
+     */
+    private fun requestFocus() {
+        val ctx = appContext ?: return
+        val am = ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        audioManager = am
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener(focusListener)
+                .setAcceptsDelayedFocusGain(true)
+                .build()
+            focusRequest = req
+            runCatching { am.requestAudioFocus(req) }
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching {
+                am.requestAudioFocus(
+                    focusListener,
+                    AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN
+                )
+            }
+        }
+    }
+
+    private fun abandonFocus() {
+        val am = audioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            focusRequest?.let { runCatching { am.abandonAudioFocusRequest(it) } }
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching { am.abandonAudioFocus(focusListener) }
+        }
+        focusRequest = null
+        transientPause = false
     }
 
     private fun startService(context: Context) {

@@ -107,7 +107,7 @@ class AiSheet(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         box.addView(title("AI 阅读助手"))
-        box.addView(note("这个模型只为读这本书服务：判断每段的场景和对白性别，给听书分配音色与背景音；顺便解释生词、写本章摘要。全程离线，不上传任何内容。"))
+        box.addView(note("这个模型只为读这本书服务：判断每段的场景、对白性别和角色名，给听书分配稳定音色与背景音；顺便解释生词、写本章摘要。全程离线，不上传任何内容。"))
 
         // ---------- 模型档位 ----------
         box.addView(title("模型"))
@@ -307,10 +307,12 @@ class AiSheet(
                             append("已应用到听书（第 ${plan.from + 1}–${plan.to + 1} 段）：\n")
                             append("· 环境声 ${plan.sceneCount} 段（打斗 ${plan.scenes.count { it.value == "battle" }}、")
                             append("集市 ${plan.scenes.count { it.value == "market" }}、")
-                            append("雨夜 ${plan.scenes.count { it.value == "rain" }}）\n")
-                            append("· 男声对白 ${plan.maleCount} 段、女声对白 ${plan.femaleCount} 段\n")
+                            append("雨 ${plan.scenes.count { it.value == "rain" }}、")
+                            append("风 ${plan.scenes.count { it.value == "wind" }}）\n")
+                            append("· 认出 ${plan.roleCount} 个角色；男声 ${plan.maleCount} 段、女声 ${plan.femaleCount} 段\n")
                             append("· ${plan.batches} 批，耗时 ${plan.seconds} 秒\n")
-                            append("背景音要打开「场景背景音」才会响；音色按性别从语音包里挑，没装语音包时用内置男女声。")
+                            append("同一角色全段固定一个音色（你在音色库手动命名的角色卡优先）。集市暂无可信音效保持静音；")
+                            append("雨/风由代码合成，无需下载素材。")
                         }
                     }
                 }
@@ -322,7 +324,7 @@ class AiSheet(
         val plan = TtsController.scenePlan()
         if (plan != null) {
             sceneText.text = "当前已应用：第 ${plan.from + 1}–${plan.to + 1} 段，环境声 ${plan.sceneCount} 段、" +
-                "男声 ${plan.maleCount} 段、女声 ${plan.femaleCount} 段。"
+                "${plan.roleCount} 个角色、男声 ${plan.maleCount} 段、女声 ${plan.femaleCount} 段。"
             return
         }
         if (sceneText.text.isNullOrEmpty()) {

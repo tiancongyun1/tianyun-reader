@@ -56,6 +56,11 @@ object VoicePackStore {
     fun speakers(context: Context): List<String> {
         val cached = prefs(context).getString(KEY_SPEAKERS, null)
         if (!cached.isNullOrEmpty()) return cached.split(",")
+        return cacheSpeakers(context)
+    }
+
+    /** 从 speakers.txt 重建内存缓存；内置释放与在线下载都走这里 */
+    private fun cacheSpeakers(context: Context): List<String> {
         val file = File(packDir(context), "speakers.txt")
         if (!file.exists()) return emptyList()
         val list = file.readLines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -102,6 +107,14 @@ object VoicePackStore {
      */
     fun download(context: Context) {
         if (state.downloading) return
+        // 随包资源在的话先本地恢复：不联网、不花流量，下载按钮变成"修复/重装"通道
+        if (NeuralTts.installBundledVoicePack(context)) {
+            if (cacheSpeakers(context).size >= 100) {
+                NeuralTts.invalidate("aishell3")
+                state = DownloadState(downloading = false, progress = 100, done = true)
+                return
+            }
+        }
         state = DownloadState(downloading = true, progress = 0, total = PACK_BYTES)
         val tmp = File(context.cacheDir, "aishell3.tar.bz2")
         try {
@@ -129,10 +142,7 @@ object VoicePackStore {
             val speakersFile = File(packDir(context), "speakers.txt")
             val count = speakersFile.readLines().count { it.isNotBlank() }
             if (count < 100) throw IllegalStateException("音色包内容异常：只有 $count 个说话人")
-            prefs(context).edit().putString(
-                KEY_SPEAKERS,
-                speakersFile.readLines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(",")
-            ).apply()
+            cacheSpeakers(context)
             NeuralTts.invalidate("aishell3")
             state = DownloadState(downloading = false, progress = 100, done = true,
                 bytes = PACK_BYTES, total = PACK_BYTES)
