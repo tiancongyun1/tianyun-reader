@@ -81,8 +81,11 @@ jobs:
             DST="$GITHUB_WORKSPACE/app/src/main/assets/tts/aishell3"
             if [ -n "$SRCDIR" ] && [ -s "$SRCDIR/model.onnx" ]; then
               mkdir -p "$DST"
-              cp -r "$SRCDIR"/. "$DST"/
-              ls -lh "$DST" | head -20
+              # 只要引擎实际用到的文件；rule.far（173MB）是打包规则的中间产物，带上只会让安装包臃肿
+              for f in model.onnx tokens.txt lexicon.txt date.fst number.fst phone.fst new_heteronym.fst speakers.txt; do
+                [ -s "$SRCDIR/$f" ] && cp "$SRCDIR/$f" "$DST"/
+              done
+              ls -lh "$DST"
               test -s "$DST/speakers.txt" || echo "speakers.txt 缺失，应用内会提示恢复/重下载"
             else
               echo "未找到解压目录，降级为应用内在线下载"
