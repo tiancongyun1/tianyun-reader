@@ -216,8 +216,8 @@ object AmbiencePlayer {
                 AudioManager.AUDIO_SESSION_ID_GENERATE
             )
             track.write(samples, 0, samples.size)
-            track.setLoopPoints(0, samples.size, 0)
-            track.setLooping(true)
+            // loopCount = -1 表示无限循环（AudioTrack 没有 setLooping）
+            track.setLoopPoints(0, samples.size, -1)
             track.setVolume(gain)
             track.play()
             noiseTrack = track
