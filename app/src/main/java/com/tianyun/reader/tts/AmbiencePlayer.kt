@@ -217,7 +217,7 @@ object AmbiencePlayer {
             )
             track.write(samples, 0, samples.size)
             track.setLoopPoints(0, samples.size, 0)
-            track.looping = true
+            track.setLooping(true)
             track.setVolume(gain)
             track.play()
             noiseTrack = track
